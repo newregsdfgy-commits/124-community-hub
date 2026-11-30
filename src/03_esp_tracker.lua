@@ -157,15 +157,15 @@ local function createRender(player, character, head)
 
     local healthChip = mk("Frame", {
         Name = "Army124ESPHealthBadge",
-        Position = UDim2.fromOffset(0, 18),
-        Size = UDim2.new(0.5, -2, 0, 11),
+        Position = UDim2.new(0.5, -38, 0, 18),
+        Size = UDim2.fromOffset(36, 9),
         BackgroundColor3 = Color3.fromRGB(18, 23, 31),
         BackgroundTransparency = 0.38, BorderSizePixel = 0,
     }, bb)
     mk("UICorner", {CornerRadius = UDim.new(0, 3)}, healthChip)
     local healthLabel = mk("TextLabel", {
         Name = "EspHealth", BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(4, -1), Size = UDim2.new(1, -8, 0, 10),
+        Position = UDim2.fromOffset(4, -1), Size = UDim2.new(1, -8, 0, 8),
         TextXAlignment = Enum.TextXAlignment.Left,
         TextSize = CONFIG.EspMetaSizeNear, TextScaled = false,
         TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd,
@@ -187,7 +187,7 @@ local function createRender(player, character, head)
     local distanceChip = mk("Frame", {
         Name = "Army124ESPDistanceBadge",
         Position = UDim2.new(0.5, 2, 0, 18),
-        Size = UDim2.new(0.5, -2, 0, 11),
+        Size = UDim2.fromOffset(36, 9),
         BackgroundColor3 = Color3.fromRGB(18, 23, 31),
         BackgroundTransparency = 0.38, BorderSizePixel = 0,
     }, bb)
@@ -311,18 +311,15 @@ local function updatePlayer(player, myRoot, allowCreate)
     end
     setIfDifferent(item.healthLabel, "TextSize", metaSize)
     setIfDifferent(item.healthChip, "Visible", showHealth)
-    -- The single visible badge expands; disabled rows leave no blank space.
+    -- Center the compact badge when only one is visible.
     local hasMeta = showHealth or showDistance
     local lowerY = showName and 18 or 0
     local both = showHealth and showDistance
-    setIfDifferent(item.healthChip, "Position", UDim2.fromOffset(0, lowerY))
-    setIfDifferent(item.healthChip, "Size", both
-        and UDim2.new(0.5, -2, 0, 11) or UDim2.new(1, 0, 0, 11))
-    setIfDifferent(item.distanceChip, "Position", both
-        and UDim2.new(0.5, 2, 0, lowerY) or UDim2.fromOffset(0, lowerY))
-    setIfDifferent(item.distanceChip, "Size", both
-        and UDim2.new(0.5, -2, 0, 11) or UDim2.new(1, 0, 0, 11))
-    local height = showName and (hasMeta and CONFIG.EspLabelHeight or 16) or 11
+    setIfDifferent(item.healthChip, "Position", UDim2.new(0.5, both and -38 or -18, 0, lowerY))
+    setIfDifferent(item.healthChip, "Size", UDim2.fromOffset(36, 9))
+    setIfDifferent(item.distanceChip, "Position", UDim2.new(0.5, both and 2 or -18, 0, lowerY))
+    setIfDifferent(item.distanceChip, "Size", UDim2.fromOffset(36, 9))
+    local height = showName and (hasMeta and CONFIG.EspLabelHeight or 16) or 9
     setIfDifferent(item.billboard, "Size", UDim2.fromOffset(CONFIG.EspLabelWidth, height))
     setIfDifferent(item.billboard, "Enabled", visibilityMask ~= 0)
     -- Дешёвый кэш флагов: не создаём строки/таблицы при каждом кадре.

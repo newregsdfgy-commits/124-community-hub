@@ -764,15 +764,15 @@ local TweenService = game:GetService("TweenService")
 -- Static gradients only: no BlurEffect, render loops or gameplay changes.
 local P = {
     background = Color3.fromRGB(13, 13, 23),
-    panel = Color3.fromRGB(22, 21, 36),
-    tile = Color3.fromRGB(34, 31, 52),
-    border = Color3.fromRGB(91, 78, 128),
+    panel = Color3.fromRGB(23, 21, 35),
+    tile = Color3.fromRGB(33, 30, 48),
+    border = Color3.fromRGB(107, 89, 143),
     text = Color3.fromRGB(246, 242, 253),
-    dim = Color3.fromRGB(179, 171, 203),
+    dim = Color3.fromRGB(195, 188, 216),
     accent = Color3.fromRGB(178, 140, 245),
     off = Color3.fromRGB(65, 59, 82),
     positive = Color3.fromRGB(124, 210, 170),
-    muted = Color3.fromRGB(125, 116, 151),
+    muted = Color3.fromRGB(151, 141, 181),
 }
 -- На телефоне даже альбомный экран остаётся одноколоночным: элементы
 -- управления не должны уменьшаться до нечитабельного размера.
@@ -819,7 +819,7 @@ local aura = mk("Frame", {
 round(aura, 18)
 mk("UIStroke", {
     Color = Color3.fromRGB(133, 64, 241),
-    Thickness = 10, Transparency = 0.82,
+    Thickness = 8, Transparency = 0.87,
 }, aura)
 local auraInner = mk("Frame", {
     Name = "VioletAuraCore", Size = UDim2.fromScale(1, 1),
@@ -827,7 +827,7 @@ local auraInner = mk("Frame", {
 }, aura)
 round(auraInner, 18)
 mk("UIStroke", {
-    Color = P.accent, Thickness = 3, Transparency = 0.53,
+    Color = P.accent, Thickness = 2, Transparency = 0.62,
 }, auraInner)
 local auraScale = mk("UIScale", {Scale = uiBaseScale}, aura)
 local panel = mk("Frame", {
@@ -840,10 +840,10 @@ local panel = mk("Frame", {
     Active = true, ClipsDescendants = true, ZIndex = 2,
 }, gui)
 round(panel, 18)
-mk("UIStroke", {Color = P.accent, Transparency = 0.24, Thickness = 1.5}, panel)
+mk("UIStroke", {Color = P.accent, Transparency = 0.36, Thickness = 1}, panel)
 mk("UIGradient", {Rotation = 110,
-    Color = ColorSequence.new(Color3.fromRGB(26, 23, 43),
-        Color3.fromRGB(12, 12, 22))}, panel)
+    Color = ColorSequence.new(Color3.fromRGB(30, 25, 45),
+        Color3.fromRGB(13, 12, 21))}, panel)
 local panelScale = mk("UIScale", {Scale = uiBaseScale}, panel)
 local function syncVioletAura()
     if not panel.Parent or not aura.Parent then return end
@@ -922,8 +922,8 @@ local bar = mk("Frame", {
 }, panel)
 -- Static gradient only; no perpetual UI animation or extra frame hooks.
 mk("UIGradient", {Rotation = 0,
-    Color = ColorSequence.new(Color3.fromRGB(35, 29, 55),
-        Color3.fromRGB(18, 18, 31))}, bar)
+    Color = ColorSequence.new(Color3.fromRGB(40, 31, 59),
+        Color3.fromRGB(21, 19, 34))}, bar)
 local emblem = mk("Frame", {
     Name = "BrandMark", Visible = true, BackgroundColor3 = Color3.fromRGB(69, 47, 105),
     BorderSizePixel = 0, Position = UDim2.fromOffset(17, 16),
@@ -997,8 +997,8 @@ round(contentPlate, 16)
 mk("UIStroke", {Color = P.border, Transparency = 0.52, Thickness = 1}, contentPlate)
 mk("UIGradient", {
     Rotation = 20,
-    Color = ColorSequence.new(Color3.fromRGB(31, 28, 47),
-        Color3.fromRGB(20, 19, 34)),
+    Color = ColorSequence.new(Color3.fromRGB(28, 25, 42),
+        Color3.fromRGB(17, 16, 29)),
 }, contentPlate)
 local plateShine = mk("Frame", {
     Name = "VioletHeaderSheen", AnchorPoint = Vector2.new(1, 0),

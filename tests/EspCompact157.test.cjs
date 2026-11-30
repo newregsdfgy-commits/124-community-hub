@@ -16,11 +16,14 @@ test("v1.6.2 compact release and exact branch-pinned loader",()=>{
 });
 test("billboard bounds reduced by at least a third in each dimension",()=>{
  assert.match(config,/EspLabelWidth = 116/);
- assert.match(config,/EspLabelHeight = 29/);
- assert.ok(116/176 <= 0.68 && 29/49 <= 0.60);
+ assert.match(config,/EspLabelHeight = 27/);
+ assert.ok(116/176 <= 0.68 && 27/49 <= 0.60);
  assert.match(tracker,/StudsOffsetWorldSpace = Vector3\.new\(0, 1\.95, 0\)/);
  assert.match(tracker,/Name = "Army124ESPIdentity", Size = UDim2\.new\(1, 0, 0, 16\)/);
- assert.match(tracker,/Name = "Army124ESPHealthBadge"[\s\S]*?0, 11/);
+ assert.match(tracker,/Name = "Army124ESPHealthBadge"[\s\S]*?UDim2\.fromOffset\(36, 9\)/);
+ assert.match(tracker,/Name = "Army124ESPDistanceBadge"[\s\S]*?UDim2\.fromOffset\(36, 9\)/);
+ assert.match(config,/EspMetaSizeNear = 8/);
+ assert.match(config,/EspMetaSizeFar = 8/);
 });
 test("distance tiering hides unnecessary distant labels, never target tracking",()=>{
  assert.match(config,/EspCompactDetailsMaxMeters = 90/);

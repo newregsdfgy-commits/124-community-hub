@@ -165,7 +165,7 @@ def main() -> int:
           and 'movement.recordPart(part)' in hub
           and 'movement.collisionOriginals[part] = nil' in hub, failures)
     check("Compact ESP constants and behavior preserved",
-          'EspLabelWidth = 116' in hub and 'EspLabelHeight = 29' in hub
+          'EspLabelWidth = 116' in hub and 'EspLabelHeight = 27' in hub
           and 'EspCompactDetailsMaxMeters = 90' in hub
           and 'EspCompactNameMaxMeters = 155' in hub
           and 'local function compactEspFlags(' in hub

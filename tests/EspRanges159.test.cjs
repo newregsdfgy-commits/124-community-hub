@@ -46,7 +46,7 @@ test("Boxes and tracers have separate radii capped by master ESP",()=>{
 });
 test("Existing compact HUD, ESP state, colors and other systems preserved",()=>{
  assert.match(cfg,/EspLabelWidth = 116/);
- assert.match(cfg,/EspLabelHeight = 29/);
+ assert.match(cfg,/EspLabelHeight = 27/);
  assert.match(cfg,/EspCompactNameMaxMeters = 155/);
  assert.match(cfg,/EspCompactDetailsMaxMeters = 90/);
  for(const name of ['"Имена"','"Здоровье"','"Дистанция"','"2D Box"','"Линия над игроками"']){

@@ -40,12 +40,12 @@ local CONFIG = {
     EspNameSizeNear = 11,
     EspNameSizeMid = 10,
     EspNameSizeFar = 10, -- Минимальный читаемый размер.
-    EspMetaSizeNear = 9, -- Компактные независимые HP и дистанция.
-    EspMetaSizeFar = 9,
+    EspMetaSizeNear = 8, -- Компактный текст HP и дистанции.
+    EspMetaSizeFar = 8,
     EspMidDistanceMeters = 80,
     EspFarDistanceMeters = 150,
     EspLabelWidth = 116, -- Минус 34% ширины относительно v1.5.6.
-    EspLabelHeight = 29, -- Минус 41% высоты относительно v1.5.6.
+    EspLabelHeight = 27, -- Высота имени и компактной строки.
     EspCompactDetailsMaxMeters = 90, -- HP и дистанция только для ближних целей.
     EspCompactNameMaxMeters = 155, -- Дальше только контур / угловая рамка.
     AimFovDefaultPixels = 175,
@@ -1200,15 +1200,15 @@ local function createRender(player, character, head)
 
     local healthChip = mk("Frame", {
         Name = "Army124ESPHealthBadge",
-        Position = UDim2.fromOffset(0, 18),
-        Size = UDim2.new(0.5, -2, 0, 11),
+        Position = UDim2.new(0.5, -38, 0, 18),
+        Size = UDim2.fromOffset(36, 9),
         BackgroundColor3 = Color3.fromRGB(18, 23, 31),
         BackgroundTransparency = 0.38, BorderSizePixel = 0,
     }, bb)
     mk("UICorner", {CornerRadius = UDim.new(0, 3)}, healthChip)
     local healthLabel = mk("TextLabel", {
         Name = "EspHealth", BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(4, -1), Size = UDim2.new(1, -8, 0, 10),
+        Position = UDim2.fromOffset(4, -1), Size = UDim2.new(1, -8, 0, 8),
         TextXAlignment = Enum.TextXAlignment.Left,
         TextSize = CONFIG.EspMetaSizeNear, TextScaled = false,
         TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd,
@@ -1230,7 +1230,7 @@ local function createRender(player, character, head)
     local distanceChip = mk("Frame", {
         Name = "Army124ESPDistanceBadge",
         Position = UDim2.new(0.5, 2, 0, 18),
-        Size = UDim2.new(0.5, -2, 0, 11),
+        Size = UDim2.fromOffset(36, 9),
         BackgroundColor3 = Color3.fromRGB(18, 23, 31),
         BackgroundTransparency = 0.38, BorderSizePixel = 0,
     }, bb)
@@ -1354,18 +1354,15 @@ local function updatePlayer(player, myRoot, allowCreate)
     end
     setIfDifferent(item.healthLabel, "TextSize", metaSize)
     setIfDifferent(item.healthChip, "Visible", showHealth)
-    -- The single visible badge expands; disabled rows leave no blank space.
+    -- Center the compact badge when only one is visible.
     local hasMeta = showHealth or showDistance
     local lowerY = showName and 18 or 0
     local both = showHealth and showDistance
-    setIfDifferent(item.healthChip, "Position", UDim2.fromOffset(0, lowerY))
-    setIfDifferent(item.healthChip, "Size", both
-        and UDim2.new(0.5, -2, 0, 11) or UDim2.new(1, 0, 0, 11))
-    setIfDifferent(item.distanceChip, "Position", both
-        and UDim2.new(0.5, 2, 0, lowerY) or UDim2.fromOffset(0, lowerY))
-    setIfDifferent(item.distanceChip, "Size", both
-        and UDim2.new(0.5, -2, 0, 11) or UDim2.new(1, 0, 0, 11))
-    local height = showName and (hasMeta and CONFIG.EspLabelHeight or 16) or 11
+    setIfDifferent(item.healthChip, "Position", UDim2.new(0.5, both and -38 or -18, 0, lowerY))
+    setIfDifferent(item.healthChip, "Size", UDim2.fromOffset(36, 9))
+    setIfDifferent(item.distanceChip, "Position", UDim2.new(0.5, both and 2 or -18, 0, lowerY))
+    setIfDifferent(item.distanceChip, "Size", UDim2.fromOffset(36, 9))
+    local height = showName and (hasMeta and CONFIG.EspLabelHeight or 16) or 9
     setIfDifferent(item.billboard, "Size", UDim2.fromOffset(CONFIG.EspLabelWidth, height))
     setIfDifferent(item.billboard, "Enabled", visibilityMask ~= 0)
     -- Дешёвый кэш флагов: не создаём строки/таблицы при каждом кадре.
@@ -5139,15 +5136,15 @@ local TweenService = game:GetService("TweenService")
 -- Static gradients only: no BlurEffect, render loops or gameplay changes.
 local P = {
     background = Color3.fromRGB(13, 13, 23),
-    panel = Color3.fromRGB(22, 21, 36),
-    tile = Color3.fromRGB(34, 31, 52),
-    border = Color3.fromRGB(91, 78, 128),
+    panel = Color3.fromRGB(23, 21, 35),
+    tile = Color3.fromRGB(33, 30, 48),
+    border = Color3.fromRGB(107, 89, 143),
     text = Color3.fromRGB(246, 242, 253),
-    dim = Color3.fromRGB(179, 171, 203),
+    dim = Color3.fromRGB(195, 188, 216),
     accent = Color3.fromRGB(178, 140, 245),
     off = Color3.fromRGB(65, 59, 82),
     positive = Color3.fromRGB(124, 210, 170),
-    muted = Color3.fromRGB(125, 116, 151),
+    muted = Color3.fromRGB(151, 141, 181),
 }
 -- На телефоне даже альбомный экран остаётся одноколоночным: элементы
 -- управления не должны уменьшаться до нечитабельного размера.
@@ -5194,7 +5191,7 @@ local aura = mk("Frame", {
 round(aura, 18)
 mk("UIStroke", {
     Color = Color3.fromRGB(133, 64, 241),
-    Thickness = 10, Transparency = 0.82,
+    Thickness = 8, Transparency = 0.87,
 }, aura)
 local auraInner = mk("Frame", {
     Name = "VioletAuraCore", Size = UDim2.fromScale(1, 1),
@@ -5202,7 +5199,7 @@ local auraInner = mk("Frame", {
 }, aura)
 round(auraInner, 18)
 mk("UIStroke", {
-    Color = P.accent, Thickness = 3, Transparency = 0.53,
+    Color = P.accent, Thickness = 2, Transparency = 0.62,
 }, auraInner)
 local auraScale = mk("UIScale", {Scale = uiBaseScale}, aura)
 local panel = mk("Frame", {
@@ -5215,10 +5212,10 @@ local panel = mk("Frame", {
     Active = true, ClipsDescendants = true, ZIndex = 2,
 }, gui)
 round(panel, 18)
-mk("UIStroke", {Color = P.accent, Transparency = 0.24, Thickness = 1.5}, panel)
+mk("UIStroke", {Color = P.accent, Transparency = 0.36, Thickness = 1}, panel)
 mk("UIGradient", {Rotation = 110,
-    Color = ColorSequence.new(Color3.fromRGB(26, 23, 43),
-        Color3.fromRGB(12, 12, 22))}, panel)
+    Color = ColorSequence.new(Color3.fromRGB(30, 25, 45),
+        Color3.fromRGB(13, 12, 21))}, panel)
 local panelScale = mk("UIScale", {Scale = uiBaseScale}, panel)
 local function syncVioletAura()
     if not panel.Parent or not aura.Parent then return end
@@ -5297,8 +5294,8 @@ local bar = mk("Frame", {
 }, panel)
 -- Static gradient only; no perpetual UI animation or extra frame hooks.
 mk("UIGradient", {Rotation = 0,
-    Color = ColorSequence.new(Color3.fromRGB(35, 29, 55),
-        Color3.fromRGB(18, 18, 31))}, bar)
+    Color = ColorSequence.new(Color3.fromRGB(40, 31, 59),
+        Color3.fromRGB(21, 19, 34))}, bar)
 local emblem = mk("Frame", {
     Name = "BrandMark", Visible = true, BackgroundColor3 = Color3.fromRGB(69, 47, 105),
     BorderSizePixel = 0, Position = UDim2.fromOffset(17, 16),
@@ -5372,8 +5369,8 @@ round(contentPlate, 16)
 mk("UIStroke", {Color = P.border, Transparency = 0.52, Thickness = 1}, contentPlate)
 mk("UIGradient", {
     Rotation = 20,
-    Color = ColorSequence.new(Color3.fromRGB(31, 28, 47),
-        Color3.fromRGB(20, 19, 34)),
+    Color = ColorSequence.new(Color3.fromRGB(28, 25, 42),
+        Color3.fromRGB(17, 16, 29)),
 }, contentPlate)
 local plateShine = mk("Frame", {
     Name = "VioletHeaderSheen", AnchorPoint = Vector2.new(1, 0),
@@ -6453,7 +6450,7 @@ local function addSection(page, title, subtitle)
     registerWidget(page, container)
     mk("Frame", {
         Name = "SectionDivider", BackgroundColor3 = P.border,
-        BackgroundTransparency = 0.77, BorderSizePixel = 0,
+        BackgroundTransparency = 0.65, BorderSizePixel = 0,
         Position = UDim2.new(0, 14, 1, -3), Size = UDim2.new(1, -27, 0, 1),
         Active = false,
     }, container)
@@ -6490,7 +6487,7 @@ local function addToggle(page, title, description, key, onChanged)
     }, columnFor(page))
     registerWidget(page, row)
     round(row, 11)
-    local rowBorder = mk("UIStroke", {Color = P.border, Transparency = 0.67, Thickness = 1}, row)
+    local rowBorder = mk("UIStroke", {Color = P.border, Transparency = 0.58, Thickness = 1}, row)
     local activeAccent = mk("Frame", {
         Name = "ToggleActiveRail", BackgroundColor3 = P.accent,
         BackgroundTransparency = 0.12, BorderSizePixel = 0,
@@ -6499,8 +6496,8 @@ local function addToggle(page, title, description, key, onChanged)
     }, row)
     round(activeAccent, 2)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(41, 37, 61),
-            Color3.fromRGB(29, 27, 45))}, row)
+        Color = ColorSequence.new(Color3.fromRGB(42, 35, 61),
+            Color3.fromRGB(29, 25, 43))}, row)
     mk("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(16, 9), Size = UDim2.new(1, -79, 0, 22),
@@ -6726,8 +6723,8 @@ local function addButton(page, text, description, handler)
         Size = UDim2.fromOffset(3, 25), Active = false,
     }, button)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(39, 35, 60),
-            Color3.fromRGB(30, 28, 47))}, button)
+        Color = ColorSequence.new(Color3.fromRGB(43, 35, 63),
+            Color3.fromRGB(30, 26, 45))}, button)
     mk("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(17, 9), Size = UDim2.new(1, -51, 0, 22),

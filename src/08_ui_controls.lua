@@ -11,7 +11,7 @@ local function addSection(page, title, subtitle)
     registerWidget(page, container)
     mk("Frame", {
         Name = "SectionDivider", BackgroundColor3 = P.border,
-        BackgroundTransparency = 0.77, BorderSizePixel = 0,
+        BackgroundTransparency = 0.65, BorderSizePixel = 0,
         Position = UDim2.new(0, 14, 1, -3), Size = UDim2.new(1, -27, 0, 1),
         Active = false,
     }, container)
@@ -48,7 +48,7 @@ local function addToggle(page, title, description, key, onChanged)
     }, columnFor(page))
     registerWidget(page, row)
     round(row, 11)
-    local rowBorder = mk("UIStroke", {Color = P.border, Transparency = 0.67, Thickness = 1}, row)
+    local rowBorder = mk("UIStroke", {Color = P.border, Transparency = 0.58, Thickness = 1}, row)
     local activeAccent = mk("Frame", {
         Name = "ToggleActiveRail", BackgroundColor3 = P.accent,
         BackgroundTransparency = 0.12, BorderSizePixel = 0,
@@ -57,8 +57,8 @@ local function addToggle(page, title, description, key, onChanged)
     }, row)
     round(activeAccent, 2)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(41, 37, 61),
-            Color3.fromRGB(29, 27, 45))}, row)
+        Color = ColorSequence.new(Color3.fromRGB(42, 35, 61),
+            Color3.fromRGB(29, 25, 43))}, row)
     mk("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(16, 9), Size = UDim2.new(1, -79, 0, 22),
@@ -284,8 +284,8 @@ local function addButton(page, text, description, handler)
         Size = UDim2.fromOffset(3, 25), Active = false,
     }, button)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(39, 35, 60),
-            Color3.fromRGB(30, 28, 47))}, button)
+        Color = ColorSequence.new(Color3.fromRGB(43, 35, 63),
+            Color3.fromRGB(30, 26, 45))}, button)
     mk("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(17, 9), Size = UDim2.new(1, -51, 0, 22),

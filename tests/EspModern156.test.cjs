@@ -28,7 +28,7 @@ test("new Tactical ESP chips preserve all independent label controls",()=>{
   assert.match(tracker,/setIfDifferent\(item\.distanceChip, "Visible", showDistance\)/);
   assert.match(tracker,/math\.clamp\(hum\.Health \/ maxHp, 0, 1\)/);
   assert.match(tracker,/UDim2\.new\(hpFraction, 0, 1, 0\)/);
-  assert.match(tracker,/showName and \(hasMeta and CONFIG\.EspLabelHeight or 16\) or 11/);
+  assert.match(tracker,/showName and \(hasMeta and CONFIG\.EspLabelHeight or 16\) or 9/);
   assert.match(tracker,/setIfDifferent\(item\.billboard, "Adornee", head\)/);
   assert.match(tracker,/setIfDifferent\(item\.highlight, "OutlineColor", color\)/);
 });
