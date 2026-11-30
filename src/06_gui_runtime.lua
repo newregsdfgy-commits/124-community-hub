@@ -538,15 +538,15 @@ local function storeCustomSnapshot()
     end
 end
 
+local saveWorkerPending = false
+local saveLastRequested = nil
 flushConfig = function()
     -- Сброс ожидающих таймеров и синхронная запись до выгрузки.
     dirtyToken = dirtyToken + 1
+    saveLastRequested = nil
     storeCustomSnapshot()
     writeProfileFile()
 end
-
-local saveWorkerPending = false
-local saveLastRequested = 0
 requestSave = function()
     if restoring or not alive then return end
     dirtyToken = dirtyToken + 1
@@ -554,13 +554,14 @@ requestSave = function()
     if saveWorkerPending then return end
     saveWorkerPending = true
     task.spawn(function()
-        while alive do
+        while alive and saveLastRequested ~= nil do
             local remaining = 1.4 - (os.clock() - saveLastRequested)
             if remaining <= 0 then break end
             task.wait(math.max(0.05, remaining))
         end
         saveWorkerPending = false
-        if alive then
+        if alive and saveLastRequested ~= nil then
+            saveLastRequested = nil
             storeCustomSnapshot()
             writeProfileFile()
         end
@@ -589,10 +590,10 @@ local function readProfileFile()
             weaponPreferences.aimWeaponNames = prefs.aimWeaponNames
         end
         if type(loaded.profiles) == "table" then
-            if loaded.profiles.CUSTOM then
+            if type(loaded.profiles.CUSTOM) == "table" then
                 profiles.CUSTOM = validatedSettings(loaded.profiles.CUSTOM)
                 -- Старый конфиг имел только один Booster (WHITE); сохраняем его смысл.
-                if loaded.profiles.CUSTOM.boosterMode == nil and loaded.profiles.CUSTOM.booster then
+                if loaded.profiles.CUSTOM.boosterMode == nil and loaded.profiles.CUSTOM.booster == true then
                     profiles.CUSTOM.boosterMode = "WHITE"
                 end
             end

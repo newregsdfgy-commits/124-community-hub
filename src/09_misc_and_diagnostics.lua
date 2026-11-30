@@ -113,11 +113,18 @@ addButton(pages.MISC, "▶ Play Music", "Начать воспроизведен
     local loadedOK, loaded = pcall(function()
         return privateMusic.sound ~= nil and privateMusic.sound.IsLoaded
     end)
-    privateMusic.statusText(loadedOK and loaded and ("Воспроизводится · ID " .. id)
-        or ("Загрузка Audio ID " .. id .. " ..."))
+    if loadedOK and loaded then
+        privateMusic.statusText("Воспроизводится · ID " .. id)
+    elseif privateMusic.loadTimedOut then
+        privateMusic.statusText("Аудио не загрузилось за 12 с · проверь ID и доступ")
+    else
+        privateMusic.statusText("Загрузка Audio ID " .. id .. " ...")
+    end
 end)
 addButton(pages.MISC, "Ⅱ Pause Music", "Приостановить личную музыку", function()
-    if not privateMusic.sound then
+    if not privateMusic.sound or privateMusic.sound.Parent ~= game:GetService("SoundService") then
+        privateMusic.stop()
+        privateMusic.statusText("Остановлено · нет активного звука")
         tell("Музыка: сейчас ничего не играет")
         return
     end

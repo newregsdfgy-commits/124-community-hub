@@ -1663,7 +1663,7 @@ end)
 
 -- Один клиентский Sound без RemoteEvent и без репликации другим игрокам.
 -- При отсутствии прав на Roblox Audio ID трек не воспроизведётся.
-local privateMusic = {sound = nil, currentId = nil, listeners = {}, status = nil, paused = false}
+local privateMusic = {sound = nil, currentId = nil, listeners = {}, status = nil, paused = false, loadTimedOut = false}
 boosterPro.privateMusic = privateMusic
 function privateMusic.statusText(message)
     if privateMusic.status and privateMusic.status.Parent then
@@ -1680,6 +1680,7 @@ function privateMusic.stop()
         pcall(function() privateMusic.sound:Destroy() end)
     end
     privateMusic.sound, privateMusic.currentId, privateMusic.paused = nil, nil, false
+    privateMusic.loadTimedOut = false
 end
 function privateMusic.play(id)
     if type(id) ~= "string" or #id < 1 or #id > 19 or not id:match("^%d+$")
@@ -1702,22 +1703,29 @@ function privateMusic.play(id)
             sound.Looped = state.musicLoop == true
             sound.Parent = soundService
             privateMusic.listeners[#privateMusic.listeners + 1] = sound.Loaded:Connect(function()
-                if alive and privateMusic.sound == sound then
-                    privateMusic.statusText("Аудио загружено · ID " .. id)
+                if alive and privateMusic.sound == sound and sound.Parent == soundService then
+                    privateMusic.loadTimedOut = false
+                    if not privateMusic.paused then
+                        privateMusic.statusText("Аудио загружено · ID " .. id)
+                    end
                 end
             end)
             privateMusic.listeners[#privateMusic.listeners + 1] = sound.Ended:Connect(function()
-                if alive and privateMusic.sound == sound and not state.musicLoop then
+                if alive and privateMusic.sound == sound and sound.Parent == soundService
+                    and not privateMusic.paused and not state.musicLoop then
                     privateMusic.statusText("Трек завершён · ID " .. id)
                 end
             end)
             -- Play() успешен даже тогда, когда Asset не загружается из-за прав.
             -- Один отложенный осмотр нового ID, без бесконечного polling.
             task.delay(12, function()
-                if not alive or privateMusic.sound ~= sound or not sound.Parent then return end
+                if not alive or privateMusic.sound ~= sound or sound.Parent ~= soundService then return end
                 local readyOk, loaded = pcall(function() return sound.IsLoaded end)
                 if readyOk and not loaded then
-                    privateMusic.statusText("Аудио не загрузилось за 12 с · проверь ID и доступ")
+                    privateMusic.loadTimedOut = true
+                    if not privateMusic.paused then
+                        privateMusic.statusText("Аудио не загрузилось за 12 с · проверь ID и доступ")
+                    end
                 end
             end)
         end

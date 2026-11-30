@@ -537,13 +537,18 @@ local playerFX = (function()
             pcall(function() controller.rainConnection:Disconnect() end)
             controller.rainConnection = nil
         end
+        -- Release every owned streak, including one reparented outside the GUI.
+        for _, streak in ipairs(controller.rainLines) do
+            safeDestroy(streak)
+        end
         safeDestroy(controller.rainGui)
         controller.rainGui = nil
         table.clear(controller.rainLines)
         controller.rainElapsed = 0
     end
     local function startRain()
-        if controller.rainGui and controller.rainGui.Parent and controller.rainConnection then return end
+        if controller.rainGui and controller.rainGui.Parent == PlayerGui
+            and controller.rainConnection then return end
         stopRain()
         local gui = newOwned("ScreenGui", {
             Name = "Army124PlayerRain", IgnoreGuiInset = true,
@@ -566,7 +571,7 @@ local playerFX = (function()
             -- An old queued callback must never stop a newer rain session.
             if gui ~= controller.rainGui then return end
             if not active() or not state.playerWeatherEnabled
-                or state.playerWeatherMode ~= "RAIN" then
+                or state.playerWeatherMode ~= "RAIN" or gui.Parent ~= PlayerGui then
                 stopRain()
                 return
             end
@@ -580,7 +585,9 @@ local playerFX = (function()
             for i, streak in ipairs(controller.rainLines) do
                 local x = ((i * 173) % 997) / 997
                 local y = (now * (0.26 + i % 4 * 0.04) + i * 0.113) % 1
-                streak.Position = UDim2.fromOffset(x * size.X, y * size.Y)
+                if streak.Parent == gui then
+                    streak.Position = UDim2.fromOffset(x * size.X, y * size.Y)
+                end
             end
         end)
     end

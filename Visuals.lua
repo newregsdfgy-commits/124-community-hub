@@ -4176,13 +4176,18 @@ local playerFX = (function()
             pcall(function() controller.rainConnection:Disconnect() end)
             controller.rainConnection = nil
         end
+        -- Release every owned streak, including one reparented outside the GUI.
+        for _, streak in ipairs(controller.rainLines) do
+            safeDestroy(streak)
+        end
         safeDestroy(controller.rainGui)
         controller.rainGui = nil
         table.clear(controller.rainLines)
         controller.rainElapsed = 0
     end
     local function startRain()
-        if controller.rainGui and controller.rainGui.Parent and controller.rainConnection then return end
+        if controller.rainGui and controller.rainGui.Parent == PlayerGui
+            and controller.rainConnection then return end
         stopRain()
         local gui = newOwned("ScreenGui", {
             Name = "Army124PlayerRain", IgnoreGuiInset = true,
@@ -4205,7 +4210,7 @@ local playerFX = (function()
             -- An old queued callback must never stop a newer rain session.
             if gui ~= controller.rainGui then return end
             if not active() or not state.playerWeatherEnabled
-                or state.playerWeatherMode ~= "RAIN" then
+                or state.playerWeatherMode ~= "RAIN" or gui.Parent ~= PlayerGui then
                 stopRain()
                 return
             end
@@ -4219,7 +4224,9 @@ local playerFX = (function()
             for i, streak in ipairs(controller.rainLines) do
                 local x = ((i * 173) % 997) / 997
                 local y = (now * (0.26 + i % 4 * 0.04) + i * 0.113) % 1
-                streak.Position = UDim2.fromOffset(x * size.X, y * size.Y)
+                if streak.Parent == gui then
+                    streak.Position = UDim2.fromOffset(x * size.X, y * size.Y)
+                end
             end
         end)
     end
@@ -4910,15 +4917,15 @@ local function storeCustomSnapshot()
     end
 end
 
+local saveWorkerPending = false
+local saveLastRequested = nil
 flushConfig = function()
     -- Сброс ожидающих таймеров и синхронная запись до выгрузки.
     dirtyToken = dirtyToken + 1
+    saveLastRequested = nil
     storeCustomSnapshot()
     writeProfileFile()
 end
-
-local saveWorkerPending = false
-local saveLastRequested = 0
 requestSave = function()
     if restoring or not alive then return end
     dirtyToken = dirtyToken + 1
@@ -4926,13 +4933,14 @@ requestSave = function()
     if saveWorkerPending then return end
     saveWorkerPending = true
     task.spawn(function()
-        while alive do
+        while alive and saveLastRequested ~= nil do
             local remaining = 1.4 - (os.clock() - saveLastRequested)
             if remaining <= 0 then break end
             task.wait(math.max(0.05, remaining))
         end
         saveWorkerPending = false
-        if alive then
+        if alive and saveLastRequested ~= nil then
+            saveLastRequested = nil
             storeCustomSnapshot()
             writeProfileFile()
         end
@@ -4961,10 +4969,10 @@ local function readProfileFile()
             weaponPreferences.aimWeaponNames = prefs.aimWeaponNames
         end
         if type(loaded.profiles) == "table" then
-            if loaded.profiles.CUSTOM then
+            if type(loaded.profiles.CUSTOM) == "table" then
                 profiles.CUSTOM = validatedSettings(loaded.profiles.CUSTOM)
                 -- Старый конфиг имел только один Booster (WHITE); сохраняем его смысл.
-                if loaded.profiles.CUSTOM.boosterMode == nil and loaded.profiles.CUSTOM.booster then
+                if loaded.profiles.CUSTOM.boosterMode == nil and loaded.profiles.CUSTOM.booster == true then
                     profiles.CUSTOM.boosterMode = "WHITE"
                 end
             end
@@ -8102,7 +8110,7 @@ end)
 
 -- Один клиентский Sound без RemoteEvent и без репликации другим игрокам.
 -- При отсутствии прав на Roblox Audio ID трек не воспроизведётся.
-local privateMusic = {sound = nil, currentId = nil, listeners = {}, status = nil, paused = false}
+local privateMusic = {sound = nil, currentId = nil, listeners = {}, status = nil, paused = false, loadTimedOut = false}
 boosterPro.privateMusic = privateMusic
 function privateMusic.statusText(message)
     if privateMusic.status and privateMusic.status.Parent then
@@ -8119,6 +8127,7 @@ function privateMusic.stop()
         pcall(function() privateMusic.sound:Destroy() end)
     end
     privateMusic.sound, privateMusic.currentId, privateMusic.paused = nil, nil, false
+    privateMusic.loadTimedOut = false
 end
 function privateMusic.play(id)
     if type(id) ~= "string" or #id < 1 or #id > 19 or not id:match("^%d+$")
@@ -8141,22 +8150,29 @@ function privateMusic.play(id)
             sound.Looped = state.musicLoop == true
             sound.Parent = soundService
             privateMusic.listeners[#privateMusic.listeners + 1] = sound.Loaded:Connect(function()
-                if alive and privateMusic.sound == sound then
-                    privateMusic.statusText("Аудио загружено · ID " .. id)
+                if alive and privateMusic.sound == sound and sound.Parent == soundService then
+                    privateMusic.loadTimedOut = false
+                    if not privateMusic.paused then
+                        privateMusic.statusText("Аудио загружено · ID " .. id)
+                    end
                 end
             end)
             privateMusic.listeners[#privateMusic.listeners + 1] = sound.Ended:Connect(function()
-                if alive and privateMusic.sound == sound and not state.musicLoop then
+                if alive and privateMusic.sound == sound and sound.Parent == soundService
+                    and not privateMusic.paused and not state.musicLoop then
                     privateMusic.statusText("Трек завершён · ID " .. id)
                 end
             end)
             -- Play() успешен даже тогда, когда Asset не загружается из-за прав.
             -- Один отложенный осмотр нового ID, без бесконечного polling.
             task.delay(12, function()
-                if not alive or privateMusic.sound ~= sound or not sound.Parent then return end
+                if not alive or privateMusic.sound ~= sound or sound.Parent ~= soundService then return end
                 local readyOk, loaded = pcall(function() return sound.IsLoaded end)
                 if readyOk and not loaded then
-                    privateMusic.statusText("Аудио не загрузилось за 12 с · проверь ID и доступ")
+                    privateMusic.loadTimedOut = true
+                    if not privateMusic.paused then
+                        privateMusic.statusText("Аудио не загрузилось за 12 с · проверь ID и доступ")
+                    end
                 end
             end)
         end
@@ -8389,11 +8405,18 @@ addButton(pages.MISC, "▶ Play Music", "Начать воспроизведен
     local loadedOK, loaded = pcall(function()
         return privateMusic.sound ~= nil and privateMusic.sound.IsLoaded
     end)
-    privateMusic.statusText(loadedOK and loaded and ("Воспроизводится · ID " .. id)
-        or ("Загрузка Audio ID " .. id .. " ..."))
+    if loadedOK and loaded then
+        privateMusic.statusText("Воспроизводится · ID " .. id)
+    elseif privateMusic.loadTimedOut then
+        privateMusic.statusText("Аудио не загрузилось за 12 с · проверь ID и доступ")
+    else
+        privateMusic.statusText("Загрузка Audio ID " .. id .. " ...")
+    end
 end)
 addButton(pages.MISC, "Ⅱ Pause Music", "Приостановить личную музыку", function()
-    if not privateMusic.sound then
+    if not privateMusic.sound or privateMusic.sound.Parent ~= game:GetService("SoundService") then
+        privateMusic.stop()
+        privateMusic.statusText("Остановлено · нет активного звука")
         tell("Музыка: сейчас ничего не играет")
         return
     end

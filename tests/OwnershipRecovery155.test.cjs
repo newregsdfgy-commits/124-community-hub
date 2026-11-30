@@ -32,3 +32,24 @@ test("camera and audio recovery retain manual shutdown, crosshair and AIM source
     assert.match(gui,/local function setAimEnabled\(enabled, activateKeyAim\)/);
     assert.match(hub,/local function aimFrame\(dt\)/);
 });
+
+test("malformed custom profile cannot be indexed as a table",()=>{
+    assert.match(gui,/if type\(loaded\.profiles\.CUSTOM\) == "table" then/);
+    assert.match(gui,/loaded\.profiles\.CUSTOM\.booster == true/);
+});
+test("manual configuration flush invalidates pending delayed write",()=>{
+    const flush=gui.slice(gui.indexOf("flushConfig = function()"),gui.indexOf("requestSave = function()"));
+    assert.match(flush,/saveLastRequested = nil/);
+    assert.match(gui,/while alive and saveLastRequested ~= nil do/);
+    assert.match(gui,/if alive and saveLastRequested ~= nil then\s+saveLastRequested = nil/);
+});
+test("late audio events preserve pause status and ownership",()=>{
+    const music=ui.slice(ui.indexOf("local privateMusic ="),ui.indexOf("-- PLAYER TAB:"));
+    assert.match(music,/sound\.Parent == soundService/);
+    assert.match(music,/if not privateMusic\.paused then\s+privateMusic\.statusText/);
+    assert.match(music,/privateMusic\.loadTimedOut = true/);
+    assert.match(music,/privateMusic\.loadTimedOut = false/);
+    const misc=fs.readFileSync("src/09_misc_and_diagnostics.lua","utf8");
+    assert.match(misc,/elseif privateMusic\.loadTimedOut then/);
+    assert.match(misc,/privateMusic\.sound\.Parent ~= game:GetService\("SoundService"\)/);
+});

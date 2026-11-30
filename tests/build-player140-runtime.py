@@ -257,6 +257,18 @@ local newestRainConnection = playerFX.rainConnection
 previousConnection.callback(0.066)
 assert(playerFX.rainGui == newestRainGui and not newestRainGui.destroyed)
 assert(playerFX.rainConnection == newestRainConnection and newestRainConnection.active)
+-- External GUI removal must disconnect the current render observer and free
+-- all owned streaks (including a reparented one); a later sync can rebuild.
+local detachedStreak = playerFX.rainLines[1]
+detachedStreak.Parent = {}
+newestRainGui:Destroy()
+newestRainConnection.callback(0.066)
+assert(not newestRainConnection.active and playerFX.rainConnection == nil)
+assert(playerFX.rainGui == nil and #playerFX.rainLines == 0)
+assert(detachedStreak.destroyed and boosterPro.playerFxOwned[detachedStreak] == nil)
+playerFX.syncWeather()
+assert(playerFX.rainGui ~= newestRainGui and #playerFX.rainLines == 24)
+assert(playerFX.rainConnection.active)
 state.playerWeatherEnabled = false
 playerFX.syncWeather()
 
