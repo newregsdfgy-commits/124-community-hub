@@ -17,7 +17,7 @@ test("projection or streaming dropout retains identity but forbids camera motion
  assert.match(scan,/if scanStarted - aimPro\.transientSince < CONFIG\.AimTransientGraceSeconds then\s+locked\.blocked = true/);
  assert.match(scan,/withinRange = offset:Dot\(offset\) <= maxStuds \* maxStuds/);
  const frame=aim.slice(aim.indexOf("local function aimFrame(dt)"));
- assert.match(frame,/if current\.blocked then return end/);
+ assert.match(frame,/if current\.blocked then\s+aimNextScan = math\.min\(aimNextScan, now \+ CONFIG\.AimLostRescanSeconds\)\s+return/);
  assert.match(frame,/current\.blocked = true/);
  assert.match(frame,/if now - aimPro\.transientSince < CONFIG\.AimTransientGraceSeconds/);
  assert.match(frame,/aimPro\.transientSince = 0/);

@@ -2890,7 +2890,12 @@ local function aimFrame(dt)
     -- Отсутствие цели НЕ обнуляет таймер поиска (было до 60 сканов/с).
     if not current then return end
     -- Occluded lock is retained for stability but NEVER drives the camera.
-    if current.blocked then return end
+    if current.blocked then
+        -- В ECO следующий обычный скан может быть позже всей grace-паузы.
+        -- При временном сбое ускоряем только повторную проверку цели.
+        aimNextScan = math.min(aimNextScan, now + CONFIG.AimLostRescanSeconds)
+        return
+    end
     local part = current.part
     if not part or not part.Parent or not current.player
         or current.player.Character ~= current.character or sameTeam(current.player)

@@ -15,6 +15,7 @@ vectorMeta.__index=function(a,k)
  if k=="Magnitude" then return math.sqrt(a.X*a.X+a.Y*a.Y+a.Z*a.Z) end
  if k=="Dot" then return function(self,b) return self.X*b.X+self.Y*b.Y+self.Z*b.Z end end
 end
+local Vector2={new=function(x,y) return {X=x,Y=y} end}
 local Players={}
 local myRoot={Position=vec(0,0,0)}
 local myCharacter={Parent=Players}
@@ -103,6 +104,8 @@ part.Position=vec(10,0,20)
 assert(not step(1.04),"brief FOV miss must not turn camera")
 assert(aimTarget and aimTarget.player==enemy and aimTarget.blocked)
 assert(aimPro.transientSince>0,"transient loss timer started")
+assert(aimNextScan <= 1.04+CONFIG.AimLostRescanSeconds+1e-6,
+    "temporarily blocked lock must rescan faster than ECO interval")
 part.Position=vec(1,0,20)
 assert(step(1.09),"same target must recover without switching")
 assert(aimTarget and aimTarget.player==enemy and not aimTarget.blocked)
