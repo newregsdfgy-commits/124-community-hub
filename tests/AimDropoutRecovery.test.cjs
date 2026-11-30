@@ -12,6 +12,8 @@ test("projection or streaming dropout retains identity but forbids camera motion
  const scan=aim.slice(aim.indexOf("local function findAimTarget(camera)"),
                      aim.indexOf("local function isRobloxMenuOpen()"));
  assert.match(scan,/if locked\.player\.Character == locked\.character and locked\.humanoid/);
+ assert.match(aim,/pcall\(Workspace\.Raycast, Workspace, origin, direction, params\)/);
+ assert.match(aim,/pcall\(camera\.WorldToViewportPoint, camera, point\)/);
  assert.match(scan,/if scanStarted - aimPro\.transientSince < CONFIG\.AimTransientGraceSeconds then\s+locked\.blocked = true/);
  assert.match(scan,/withinRange = offset:Dot\(offset\) <= maxStuds \* maxStuds/);
  const frame=aim.slice(aim.indexOf("local function aimFrame(dt)"));

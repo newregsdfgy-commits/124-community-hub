@@ -935,7 +935,8 @@ local function canSee(camera, point, targetCharacter)
     local params = aimPro.rayParams
     for _ = 1, CONFIG.AimVisibleRaycastChecks do
         params.FilterDescendantsInstances = exclusions
-        local result = Workspace:Raycast(origin, direction, params)
+        local castOk, result = pcall(Workspace.Raycast, Workspace, origin, direction, params)
+        if not castOk then return false end -- Временная ошибка API: не подтверждать LOS.
         if not result then return true end
         if result.Instance:IsDescendantOf(targetCharacter) then return true end
         if result.Instance:IsA("BasePart") and result.Instance.Transparency >= 0.98 then
@@ -989,8 +990,10 @@ local function examineTarget(camera, player, part, myRoot, center, fovLimit, wit
     local offset = point - myRoot.Position
     local maxStuds = state.aimRangeMeters / CONFIG.StudMeters
     if offset:Dot(offset) > maxStuds * maxStuds then return nil end
-    local projected, onScreen = camera:WorldToViewportPoint(point)
-    if not onScreen or projected.Z <= 0 then return nil end
+    local projectionOk, projected, onScreen = pcall(camera.WorldToViewportPoint, camera, point)
+    if not projectionOk or not projected or not onScreen or projected.Z <= 0 then
+        return nil -- Камера меняется: следующий скан восстановит проекцию.
+    end
     local dx, dy = projected.X - center.X, projected.Y - center.Y
     local pixelSquared = dx * dx + dy * dy
     if pixelSquared > fovLimit * fovLimit then return nil end

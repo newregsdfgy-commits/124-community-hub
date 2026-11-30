@@ -45,15 +45,19 @@ local CONFIG={
  AimPredictionMaxStuds=10,AimMaxTurnDegreesPerSecond=360,AimSmoothnessBaseline=33
 }
 local camera={ViewportSize={X=900,Y=600},CFrame={Position=vec(0,0,0)}}
+local projectionFailure=false
 function camera:WorldToViewportPoint(point)
+ if projectionFailure then error("temporary projection failure") end
  return {X=450+point.X*25,Y=300-point.Y*25,Z=point.Z},point.Z>0
 end
 local obstruction=false
+local castFailure=false
 local wall={Transparency=0}
 function wall:IsDescendantOf(who) return false end
 function wall:IsA(k) return k=="BasePart" end
 local Workspace={CurrentCamera=camera}
 function Workspace:Raycast(o,d,p)
+ if castFailure then error("temporary raycast failure") end
  if obstruction then return {Instance=wall} end
  return nil
 end
@@ -133,14 +137,25 @@ assert(not step(3.23),"long occlusion may not steer")
 assert(aimTarget==nil,"long occlusion must release the lock")
 obstruction=false
 assert(step(3.30),"visible target reacquired")
+-- Temporary engine API failures must be fail-closed, not fatal.
+projectionFailure=true
+assert(not step(3.32),"projection exception must not turn camera")
+assert(aimTarget and aimTarget.blocked)
+projectionFailure=false
+assert(step(3.34),"projection exception must recover")
+castFailure=true
+assert(not step(3.36),"raycast exception must not turn camera")
+assert(aimTarget and aimTarget.blocked)
+castFailure=false
+assert(step(3.38),"raycast exception must recover")
 -- No retention after death or tool release.
 hum.Health=0
-assert(not step(3.35))
+assert(not step(3.40))
 assert(aimTarget==nil,"dead character must release immediately")
 hum.Health=100
-assert(step(3.40))
+assert(step(3.42))
 aimHeldKey=false
-assert(not step(3.45))
+assert(not step(3.44))
 assert(aimTarget==nil and aimPro.transientSince==0,"released input clears lock")
 print("PASS: production AIM transient FOV, streaming, frame race, LOS and death tests")
 `;
