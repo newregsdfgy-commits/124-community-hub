@@ -75,7 +75,7 @@ do
     end}
     local player={Parent=Players,Character=ch,rank=1,UserId=1}
     perfCounters.roster={player}
-    aimTarget={player=player,character=ch,part=good}
+    aimTarget={player=player,character=ch,part=good,humanoid={Health=100}}
     local blocked=findAimTarget(camera)
     assert(blocked and blocked.blocked and aimPro.blockedSince~=0,
         "temporary LOS loss should hold but mark target as occluded")
