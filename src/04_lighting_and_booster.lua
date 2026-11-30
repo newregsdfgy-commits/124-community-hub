@@ -1020,22 +1020,44 @@ local function findAimTarget(camera)
     local fov = state.aimFovPixels
 
     if state.targetLock and aimTarget and aimTarget.player.Parent == Players then
-        local chosen = targetPart(aimTarget.character)
-        if chosen then
-            local kept = examineTarget(camera, aimTarget.player, chosen, myRoot,
+        local locked = aimTarget
+        -- Не удерживать умершего, сменившего команду или переродившегося игрока.
+        if locked.player.Character == locked.character and locked.humanoid
+            and locked.humanoid.Health > 0 and not sameTeam(locked.player) then
+            local chosen = targetPart(locked.character)
+            local kept = chosen and examineTarget(camera, locked.player, chosen, myRoot,
                 center, fov * CONFIG.AimLockTolerance, false)
             if kept then
+                aimPro.transientSince = 0
                 if not state.visibleCheck or canSee(camera, chosen.Position, kept.character) then
                     aimPro.blockedSince = 0
                     return done(kept)
                 end
-                -- Keep the same target briefly without moving the camera
-                -- through a wall. A single streaming/LOS miss won't retarget.
+                -- Краткая потеря LOS: не вести камеру сквозь препятствие.
                 local now = os.clock()
                 if aimPro.blockedSince == 0 then aimPro.blockedSince = now end
                 if now - aimPro.blockedSince < CONFIG.AimOcclusionGraceSeconds then
                     kept.blocked = true
                     return done(kept)
+                end
+            else
+                -- Проекция/FOV/стриминг могут пропасть на один кадр. Пока
+                -- идентичность цели жива, сохраняем только ссылку без наведения.
+                -- Если часть доступна и уже вне дальности, не удерживаем её.
+                local withinRange = chosen == nil
+                if chosen then
+                    local offset = chosen.Position - myRoot.Position
+                    local maxStuds = state.aimRangeMeters / CONFIG.StudMeters
+                    withinRange = offset:Dot(offset) <= maxStuds * maxStuds
+                end
+                if withinRange then
+                    if aimPro.transientSince == 0 then
+                        aimPro.transientSince = scanStarted
+                    end
+                    if scanStarted - aimPro.transientSince < CONFIG.AimTransientGraceSeconds then
+                        locked.blocked = true
+                        return done(locked)
+                    end
                 end
             end
         end
@@ -1073,6 +1095,7 @@ local function findAimTarget(camera)
         end
     end
     aimPro.blockedSince = 0
+    aimPro.transientSince = 0
     return done(nil)
 end
 
@@ -1095,6 +1118,7 @@ local function aimFrame(dt)
     if not alive or not state.aimbot or not (aimHeldMouse or aimHeldTouch or aimHeldKey)
         or not aimPro.equippedTool() then
         aimTarget = nil
+        aimPro.transientSince = 0
         return
     end
     if isRobloxMenuOpen() then
@@ -1102,7 +1126,7 @@ local function aimFrame(dt)
         return
     end
     if UserInputService:GetFocusedTextBox() ~= nil then return end
-    if not camera then aimTarget = nil; return end
+    if not camera then aimTarget = nil; aimPro.transientSince = 0; return end
     local now = os.clock()
     local tier = perfTier()
     local scanEvery = tier == "ECO" and 0.24
@@ -1117,6 +1141,7 @@ local function aimFrame(dt)
         aimTarget = findAimTarget(camera)
         if not aimTarget or (previous and previous.player ~= aimTarget.player) then
             aimPro.blockedSince = 0
+            aimPro.transientSince = 0
         end
         scannedThisFrame = true
         if aimTarget then
@@ -1133,6 +1158,21 @@ local function aimFrame(dt)
     if not part or not part.Parent or not current.player
         or current.player.Character ~= current.character or sameTeam(current.player)
         or not current.humanoid or current.humanoid.Health <= 0 then
+        -- Смена/исчезновение части в процессе одного кадра: не крутить
+        -- камеру, но дать следующему скану восстановить тот же захват.
+        local sameCharacter = state.targetLock and current.player
+            and current.player.Character == current.character
+            and current.humanoid and current.humanoid.Health > 0
+            and not sameTeam(current.player)
+        if sameCharacter then
+            if aimPro.transientSince == 0 then aimPro.transientSince = now end
+            if now - aimPro.transientSince < CONFIG.AimTransientGraceSeconds then
+                current.blocked = true
+                aimNextScan = math.min(aimNextScan, now + CONFIG.AimLostRescanSeconds)
+                return
+            end
+        end
+        aimPro.transientSince = 0
         aimTarget = nil
         aimNextScan = math.min(aimNextScan, now + CONFIG.AimLostRescanSeconds)
         return
@@ -1148,6 +1188,7 @@ local function aimFrame(dt)
         return
     end
     -- Проверка видимости прицеливания остаётся активной, но Raycast реже.
+    aimPro.transientSince = 0
     if state.visibleCheck and not scannedThisFrame and now >= aimPro.nextLos then
         if not canSee(camera, point, current.character) then
             if state.targetLock then

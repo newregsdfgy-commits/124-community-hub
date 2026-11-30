@@ -1,0 +1,27 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const aim=fs.readFileSync("src/04_lighting_and_booster.lua","utf8");
+const config=fs.readFileSync("src/00_config.lua","utf8");
+const state=fs.readFileSync("src/02_state_and_services.lua","utf8");
+test("projection or streaming dropout retains identity but forbids camera motion",()=>{
+ assert.match(config,/AimTransientGraceSeconds = 0\.16/);
+ assert.match(state,/transientSince = 0/);
+ assert.match(state,/aimPro\.transientSince = 0/);
+ const scan=aim.slice(aim.indexOf("local function findAimTarget(camera)"),
+                     aim.indexOf("local function isRobloxMenuOpen()"));
+ assert.match(scan,/if locked\.player\.Character == locked\.character and locked\.humanoid/);
+ assert.match(scan,/if scanStarted - aimPro\.transientSince < CONFIG\.AimTransientGraceSeconds then\s+locked\.blocked = true/);
+ assert.match(scan,/withinRange = offset:Dot\(offset\) <= maxStuds \* maxStuds/);
+ const frame=aim.slice(aim.indexOf("local function aimFrame(dt)"));
+ assert.match(frame,/if current\.blocked then return end/);
+ assert.match(frame,/current\.blocked = true/);
+ assert.match(frame,/if now - aimPro\.transientSince < CONFIG\.AimTransientGraceSeconds/);
+ assert.match(frame,/aimPro\.transientSince = 0/);
+});
+test("occlusion still fails closed and no new camera render loop",()=>{
+ assert.match(aim,/if not state\.visibleCheck or canSee\(camera, chosen\.Position, kept\.character\) then/);
+ assert.match(aim,/if state\.visibleCheck and not scannedThisFrame and now >= aimPro\.nextLos then/);
+ assert.doesNotMatch(aim,/RenderStepped:Connect|Heartbeat:Connect|BindToRenderStep/);
+});

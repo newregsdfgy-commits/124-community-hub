@@ -350,6 +350,7 @@ local aimPro = {
     equipped = nil,
     nextLos = 0,
     blockedSince = 0,
+    transientSince = 0, -- Таймер краткого сбоя проекции/Streaming, не разрешение на наведение.
     rayParams = RaycastParams.new(),
     rayIgnore = {},
     candidates = {},
@@ -364,6 +365,7 @@ function aimPro.reset()
     aimNextScan = 0
     aimPro.nextLos = 0
     aimPro.blockedSince = 0
+    aimPro.transientSince = 0
     aimPro.wroteCamera = false
 end
 function aimPro.equippedTool()

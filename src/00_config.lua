@@ -55,6 +55,7 @@ local CONFIG = {
     AimVisibleRaycastChecks = 6, -- Пропускаем прозрачные служебные детали.
     AimLosCandidatesPerScan = 8, -- Ограничиваем число LOS-проверок при плотных серверах.
     AimOcclusionGraceSeconds = 0.12, -- Один короткий сбой LOS не переключает цель.
+    AimTransientGraceSeconds = 0.16, -- Краткое исчезновение части/FOV: удержать личность без движения камеры.
     AimPredictionMaxStuds = 10, -- Исключаем рывки от аномальной скорости сборки.
     AimMaxTurnDegreesPerSecond = 360, -- Предел поворота в режиме Smooth.
     AimRangeMaxMeters = 180,

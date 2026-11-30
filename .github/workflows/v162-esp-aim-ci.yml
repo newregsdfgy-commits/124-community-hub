@@ -25,7 +25,7 @@ jobs:
           set -euo pipefail
           python3 tools/build_visuals.py --check
           python3 tools/verify_release.py
-          node --test tests/EspKeyArchitecture130.test.cjs tests/Weapons2Compatibility.test.cjs tests/FullAudit131.test.cjs tests/PlayerVisuals140.test.cjs tests/DeepAudit141.test.cjs tests/UI142Layout.test.cjs tests/BoosterDeep143.test.cjs tests/ControlsPlayer144.test.cjs tests/DeepStability145.test.cjs tests/UltraAura146.test.cjs tests/AimStability147.test.cjs tests/FullStability148.test.cjs tests/LegacyAimButtons149.test.cjs tests/AimClick150.test.cjs tests/AimPinned152.test.cjs tests/PremiumUI153.test.cjs tests/VisibilityGuard154.test.cjs tests/OwnershipRecovery155.test.cjs tests/EspModern156.test.cjs tests/EspCompact157.test.cjs tests/DeepAudit158.test.cjs tests/EspRanges159.test.cjs tests/Stability161.test.cjs tests/Stability162.test.cjs
+          node --test tests/EspKeyArchitecture130.test.cjs tests/Weapons2Compatibility.test.cjs tests/FullAudit131.test.cjs tests/PlayerVisuals140.test.cjs tests/DeepAudit141.test.cjs tests/UI142Layout.test.cjs tests/BoosterDeep143.test.cjs tests/ControlsPlayer144.test.cjs tests/DeepStability145.test.cjs tests/UltraAura146.test.cjs tests/AimStability147.test.cjs tests/FullStability148.test.cjs tests/LegacyAimButtons149.test.cjs tests/AimClick150.test.cjs tests/AimPinned152.test.cjs tests/PremiumUI153.test.cjs tests/VisibilityGuard154.test.cjs tests/OwnershipRecovery155.test.cjs tests/EspModern156.test.cjs tests/EspCompact157.test.cjs tests/DeepAudit158.test.cjs tests/EspRanges159.test.cjs tests/Stability161.test.cjs tests/Stability162.test.cjs tests/AimDropoutRecovery.test.cjs
       - name: Checkout official Luau compiler
         uses: actions/checkout@v4
         with:
@@ -53,9 +53,11 @@ jobs:
           set -euo pipefail
           node tests/build-aim160-runtime.cjs
           node tests/build-aim162-runtime.cjs
+          node tests/build-aim-recovery-runtime.cjs
           node tests/build-spread162-runtime.cjs
           ./luau-build/luau .tools/Spread162.luau
           ./luau-build/luau .tools/Aim162.luau
+          ./luau-build/luau .tools/AimRecovery.luau
           node tests/build-guard161-runtime.cjs
           ./luau-build/luau .tools/Guard161.luau
           ./luau-build/luau .tools/Aim160.luau
