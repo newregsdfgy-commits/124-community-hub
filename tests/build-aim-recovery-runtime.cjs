@@ -42,6 +42,7 @@ local CONFIG={
  StudMeters=0.28,AimLockTolerance=1.18,AimVisibleRaycastChecks=6,
  AimLosCandidatesPerScan=8,AimOcclusionGraceSeconds=0.12,
  AimTransientGraceSeconds=0.16,AimScanInterval=0.12,AimLostRescanSeconds=0.06,
+ AimClosePriorityMeters=8,AimCloseFovMultiplier=1.65,
  AimLosBalancedSeconds=0.045,AimLosEcoSeconds=0.075,AimLosQualitySeconds=0.02,
  AimPredictionMaxStuds=10,AimMaxTurnDegreesPerSecond=360,AimSmoothnessBaseline=33
 }
@@ -52,6 +53,7 @@ function camera:WorldToViewportPoint(point)
  return {X=450+point.X*25,Y=300-point.Y*25,Z=point.Z},point.Z>0
 end
 local obstruction=false
+local blockNear=false
 local castFailure=false
 local wall={Transparency=0}
 function wall:IsDescendantOf(who) return false end
@@ -59,7 +61,7 @@ function wall:IsA(k) return k=="BasePart" end
 local Workspace={CurrentCamera=camera}
 function Workspace:Raycast(o,d,p)
  if castFailure then error("temporary raycast failure") end
- if obstruction then return {Instance=wall} end
+ if obstruction or (blockNear and d.X>5) then return {Instance=wall} end
  return nil
 end
 local UserInputService={GetFocusedTextBox=function() return nil end}
@@ -160,7 +162,51 @@ assert(step(3.42))
 aimHeldKey=false
 assert(not step(3.44))
 assert(aimTarget==nil and aimPro.transientSince==0,"released input clears lock")
-print("PASS: production AIM transient FOV, streaming, frame race, LOS and death tests")
+
+-- Near vs far: Target Lock OFF must rank by world distance, not crosshair pixels.
+local farHum={Health=100}
+local farCharacter={Parent=Players}
+local farPart={Position=vec(0,0,80),Parent=farCharacter,AssemblyLinearVelocity=vec(0,0,0)}
+function farPart:IsA(k) return k=="BasePart" end
+function farPart:IsDescendantOf(who) return who==farCharacter and self.Parent==farCharacter end
+function farCharacter:FindFirstChild(k) if k=="UpperTorso" then return farPart end end
+function farCharacter:FindFirstChildOfClass(k) if k=="Humanoid" then return farHum end end
+local farEnemy={UserId=88,Character=farCharacter,Team=nil,Parent=Players}
+perfCounters.roster={farEnemy,enemy} -- Far player intentionally first.
+aimHeldKey=true
+state.targetLock=false
+state.visibleCheck=false
+aimPro.reset()
+part.Position=vec(4,0,20) -- Near, 100 px from crosshair.
+assert(step(4.00),"unlocked aim must select a target")
+assert(aimTarget and aimTarget.player==enemy,"nearest target must win over centered far one")
+part.Position=vec(1,0,80) -- Previous near player is now the farther one.
+farPart.Position=vec(6,0,20) -- Formerly far player is now closer.
+assert(step(4.10),"unlocked aim must switch on next scan")
+assert(aimTarget.player==farEnemy,"Target Lock OFF must not retain an outdated target")
+farPart.Position=vec(0,0,80)
+part.Position=vec(9,0,20) -- 225px: outside 175px standard FOV, in close-priority FOV.
+assert(step(4.20),"close-range FOV extension must allow near opponent")
+assert(aimTarget.player==enemy,"close side target must override far centered target")
+-- An opponent behind the camera may never be selected just for being nearer.
+part.Position=vec(0,0,-2)
+assert(step(4.30),"far visible fallback must still work")
+assert(aimTarget.player==farEnemy,"off-screen/behind opponent must be rejected")
+-- Occluded nearest opponent: select farther one only if LOS confirms.
+part.Position=vec(9,0,20)
+state.visibleCheck=true
+blockNear=true
+assert(step(4.40),"visible distant fallback must be usable")
+assert(aimTarget.player==farEnemy,"occluded near target may not be aimed through walls")
+blockNear=false
+assert(step(4.50),"visible near opponent must be selected again")
+assert(aimTarget.player==enemy,"closer visible opponent must win")
+-- Equal world distances: closer crosshair takes priority.
+part.Position=vec(3,0,4)
+farPart.Position=vec(0,0,5)
+assert(step(4.60),"equal-distance candidates must remain usable")
+assert(aimTarget.player==farEnemy,"crosshair is the tie breaker for equal world distance")
+print("PASS: production AIM transient FOV, streaming, frame race, LOS, death, nearest-first unlocked targeting")
 `;
 fs.mkdirSync(".tools",{recursive:true});
 fs.writeFileSync(".tools/AimRecovery.luau",pre+"\n"+production+"\n"+checks,"utf8");

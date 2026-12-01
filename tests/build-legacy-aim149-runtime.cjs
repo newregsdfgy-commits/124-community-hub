@@ -67,7 +67,7 @@ do
     local function sameTeam(player) return false end
     local function examineTarget(cam,player,part,root,center,fov,withLOS)
         return {player=player,part=part,character=player.Character,
-            humanoid={},pixelsSquared=player.rank}
+            humanoid={},distanceSquared=player.rank,pixelsSquared=player.rank}
     end
     ${findTarget}
     local ch={FindFirstChild=function(self,key)

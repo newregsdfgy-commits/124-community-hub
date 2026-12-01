@@ -989,20 +989,33 @@ local function examineTarget(camera, player, part, myRoot, center, fovLimit, wit
     local point = part.Position
     local offset = point - myRoot.Position
     local maxStuds = state.aimRangeMeters / CONFIG.StudMeters
-    if offset:Dot(offset) > maxStuds * maxStuds then return nil end
+    local distanceSquared = offset:Dot(offset)
+    if distanceSquared > maxStuds * maxStuds then return nil end
     local projectionOk, projected, onScreen = pcall(camera.WorldToViewportPoint, camera, point)
     if not projectionOk or not projected or not onScreen or projected.Z <= 0 then
         return nil -- Камера меняется: следующий скан восстановит проекцию.
     end
     local dx, dy = projected.X - center.X, projected.Y - center.Y
     local pixelSquared = dx * dx + dy * dy
+    -- Когда фиксация отключена, противник вплотную может находиться
+    -- сбоку от узкого FOV. Разрешаем только ограниченное расширение
+    -- для находящихся перед камерой и внутри экрана близких целей.
+    local closeStuds = CONFIG.AimClosePriorityMeters / CONFIG.StudMeters
+    if not state.targetLock and distanceSquared <= closeStuds * closeStuds then
+        fovLimit = math.max(fovLimit, state.aimFovPixels * CONFIG.AimCloseFovMultiplier)
+    end
     if pixelSquared > fovLimit * fovLimit then return nil end
     if withLos and not canSee(camera, point, character) then return nil end
     return {player = player, part = part, character = character,
-        humanoid = hum, pixelsSquared = pixelSquared}
+        humanoid = hum, pixelsSquared = pixelSquared, distanceSquared = distanceSquared}
 end
 
 local function aimCandidateBefore(a, b)
+    -- Сначала расстояние в мире, затем отклонение от прицела.
+    -- Стабильный UserId разрешает полное равенство независимо от порядка roster.
+    if a.distanceSquared ~= b.distanceSquared then
+        return a.distanceSquared < b.distanceSquared
+    end
     if a.pixelsSquared ~= b.pixelsSquared then
         return a.pixelsSquared < b.pixelsSquared
     end

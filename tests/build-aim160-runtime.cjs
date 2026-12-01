@@ -36,12 +36,14 @@ part.AssemblyLinearVelocity=vec(1000,0,0)
 assert(math.abs(predictedPoint(part).X-11)<1e-6, 'prediction cap')
 part=setmetatable({Position=vec(1,2,3)}, {__index=function() error('streamed out') end})
 assert(predictedPoint(part)==part.Position, 'velocity read failure')
-local a={pixelsSquared=4,player={UserId=10}}
-local b={pixelsSquared=4,player={UserId=20}}
-local c={pixelsSquared=1,player={UserId=30}}
-for _,list in ipairs({{a,b,c},{c,b,a},{b,a,c}}) do
+local a={distanceSquared=9,pixelsSquared=4,player={UserId=10}}
+local b={distanceSquared=9,pixelsSquared=4,player={UserId=20}}
+local c={distanceSquared=1,pixelsSquared=100,player={UserId=30}}
+local d={distanceSquared=9,pixelsSquared=1,player={UserId=40}}
+for _,list in ipairs({{a,b,c,d},{d,c,b,a},{b,a,d,c}}) do
  table.sort(list,aimCandidateBefore)
- assert(list[1]==c and list[2]==a and list[3]==b,'stable score/UserId order')
+ assert(list[1]==c and list[2]==d and list[3]==a and list[4]==b,
+     'distance first, pixel tie, stable UserId tie')
 end
 assert(not aimCandidateBefore(a,a),'strict comparison')
 local alive=true
@@ -78,7 +80,7 @@ Workspace.CurrentCamera={}
 aimFrame(1/60)
 assert(resets==4 and scans==2,'disabled AIM does not reacquire')
 assert(state.prediction and state.predictionSeconds==0.1,'settings preserved')
-print('PASS: AIM 1.6 camera lifecycle, prediction validation, stable ranking (mock Roblox API)')
+print('PASS: AIM 1.6 camera lifecycle, prediction validation, distance-first ranking (mock Roblox API)')
 `;
 fs.mkdirSync('.tools', {recursive:true});
 fs.writeFileSync(path.join('.tools','Aim160.luau'), pre+prediction+ranking+tests+frame+checks);
