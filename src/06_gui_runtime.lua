@@ -21,6 +21,7 @@ local function abortPartialHub()
     pcall(function() recoil.shutdown() end)
     pcall(boosterPro.stopWatchingPlayers)
     pcall(stopESPWatchers)
+    if boosterPro.stopMenuGlow then pcall(boosterPro.stopMenuGlow) end
     for player in pairs(renderData) do pcall(deleteRender, player) end
     if boosterPro.layoutCameraConnection then
         pcall(function() boosterPro.layoutCameraConnection:Disconnect() end)
@@ -761,8 +762,8 @@ local function uiSafeView(raw)
     return raw
 end
 local TweenService = game:GetService("TweenService")
--- Nocturne UI 4.0: graphite surfaces, amethyst controls and an icy signature.
--- Static gradients only. No blur, per-frame animation, layout or input changes.
+-- Nocturne UI 4.1: graphite surfaces, restrained amethyst/cyan breathing glow.
+-- TweenService owns the glow (no new RenderStepped / Heartbeat loops).
 local P = {
     background = Color3.fromRGB(12, 12, 23),
     panel = Color3.fromRGB(21, 20, 35),
@@ -823,17 +824,17 @@ local aura = mk("Frame", {
     BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1,
 }, gui)
 round(aura, 18)
-mk("UIStroke", {
+local auraOuterStroke = mk("UIStroke", {
     Color = Color3.fromRGB(151, 90, 234),
-    Thickness = 7, Transparency = 0.87,
+    Thickness = 7, Transparency = 0.88,
 }, aura)
 local auraInner = mk("Frame", {
     Name = "VioletAuraCore", Size = UDim2.fromScale(1, 1),
     BackgroundTransparency = 1, BorderSizePixel = 0,
 }, aura)
 round(auraInner, 18)
-mk("UIStroke", {
-    Color = P.accent, Thickness = 2, Transparency = 0.68,
+local auraInnerStroke = mk("UIStroke", {
+    Color = P.accent, Thickness = 2, Transparency = 0.71,
 }, auraInner)
 local auraScale = mk("UIScale", {Scale = uiBaseScale}, aura)
 local panel = mk("Frame", {
@@ -888,6 +889,7 @@ function boosterPro.clampWindowPosition(position, size, anchor)
     return UDim2.fromOffset(x, y)
 end
 local panelTween = nil
+local stopMenuGlow = function() end -- Proper stopper installed after decorative chrome is built.
 local function tweenPanel(toScale)
     if panelTween then panelTween:Cancel(); panelTween = nil end
     local ok, tween = pcall(function()
@@ -899,6 +901,7 @@ local function tweenPanel(toScale)
 end
 local function hidePanelAnimation()
     if panelTween then panelTween:Cancel(); panelTween = nil end
+    stopMenuGlow()
     panelScale.Scale = uiBaseScale
 end
 -- Static violet inner corner wash (no postprocessing or animated objects).
@@ -906,7 +909,7 @@ local cornerWash = mk("Frame", {
     Name = "VioletCornerWash", AnchorPoint = Vector2.new(1, 1),
     Position = UDim2.fromScale(1, 1), Size = UDim2.fromOffset(310, 190),
     BackgroundColor3 = Color3.fromRGB(77, 52, 126),
-    BackgroundTransparency = 0.86, BorderSizePixel = 0, Active = false,
+    BackgroundTransparency = 0.88, BorderSizePixel = 0, Active = false,
 }, panel)
 round(cornerWash, 110)
 mk("UIGradient", {
@@ -930,12 +933,65 @@ local signature = mk("Frame", {
     Name = "NocturneSignature", Position = UDim2.fromOffset(17, 0),
     Size = UDim2.new(0.47, -38, 0, 3),
     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-    BorderSizePixel = 0, Active = false,
+    BackgroundTransparency = 0.22, BorderSizePixel = 0, Active = false,
 }, bar)
 round(signature, 2)
 mk("UIGradient", {Rotation = 0,
     Color = ColorSequence.new(Color3.fromRGB(117, 216, 224),
         P.accent)}, signature)
+
+-- Glow lifecycle: 4 engine-owned auto-reverse tweens, zero per-frame Lua work.
+-- Never create them again while running; stop when hidden or unloaded.
+local glowTweens = {}
+local glowActive = false
+local glowLong = TweenInfo.new(3.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+local glowSlow = TweenInfo.new(5.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+local function resetGlowAppearance()
+    if auraOuterStroke.Parent then auraOuterStroke.Transparency = 0.88 end
+    if auraInnerStroke.Parent then auraInnerStroke.Transparency = 0.71 end
+    if signature.Parent then signature.BackgroundTransparency = 0.22 end
+    if cornerWash.Parent then cornerWash.BackgroundTransparency = 0.88 end
+end
+stopMenuGlow = function()
+    glowActive = false
+    for _, tween in ipairs(glowTweens) do
+        pcall(function() tween:Cancel() end)
+    end
+    table.clear(glowTweens)
+    resetGlowAppearance()
+end
+boosterPro.stopMenuGlow = stopMenuGlow
+local function syncGlowAnimation()
+    if not alive or not gui.Parent or not panel.Parent
+        or not gui.Enabled or not panel.Visible then
+        if glowActive then stopMenuGlow() end
+        return
+    end
+    if glowActive then return end
+    glowActive = true
+    local function addGlowTween(instance, info, goal)
+        local ok, tween = pcall(function()
+            return TweenService:Create(instance, info, goal)
+        end)
+        if ok and tween then
+            local started = pcall(function() tween:Play() end)
+            if started then
+                glowTweens[#glowTweens + 1] = tween
+            else
+                pcall(function() tween:Cancel() end)
+            end
+        end
+    end
+    addGlowTween(auraOuterStroke, glowLong, {Transparency = 0.64})
+    addGlowTween(auraInnerStroke, glowLong, {Transparency = 0.39})
+    addGlowTween(signature, glowSlow, {BackgroundTransparency = 0.55})
+    addGlowTween(cornerWash, glowSlow, {BackgroundTransparency = 0.78})
+    if #glowTweens == 0 then glowActive = false end
+end
+connect(panel:GetPropertyChangedSignal("Visible"), syncGlowAnimation)
+connect(gui:GetPropertyChangedSignal("Enabled"), syncGlowAnimation)
+syncGlowAnimation()
+
 local emblem = mk("Frame", {
     Name = "BrandMark", Visible = true, BackgroundColor3 = Color3.fromRGB(71, 48, 113),
     BorderSizePixel = 0, Position = UDim2.fromOffset(17, 16),
@@ -995,6 +1051,7 @@ local hide = mk("TextButton", {
     Font = Enum.Font.GothamMedium, AutoButtonColor = true,
 }, bar)
 round(hide, 11)
+mk("UIStroke", {Color = P.border, Transparency = 0.57, Thickness = 1}, hide)
 local close = mk("TextButton", {
     Name = "CloseHub", Position = UDim2.new(1, -51, 0, 17),
     Size = UDim2.fromOffset(42, 42), BackgroundColor3 = Color3.fromRGB(54, 37, 58),
@@ -1002,6 +1059,8 @@ local close = mk("TextButton", {
     Font = Enum.Font.GothamMedium, TextSize = 16, AutoButtonColor = true,
 }, bar)
 round(close, 11)
+mk("UIStroke", {Color = Color3.fromRGB(192, 106, 154),
+    Transparency = 0.65, Thickness = 1}, close)
 mk("Frame", {
     Name = "HeaderDivider", BorderSizePixel = 0, BackgroundColor3 = P.border,
     Position = UDim2.fromOffset(0, 75), Size = UDim2.new(1, 0, 0, 1),
