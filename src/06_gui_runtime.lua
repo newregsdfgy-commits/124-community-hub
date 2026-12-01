@@ -761,19 +761,24 @@ local function uiSafeView(raw)
     return raw
 end
 local TweenService = game:GetService("TweenService")
--- Purple Atelier UI 3.0: low-noise graphite/violet palette.
--- Static gradients only: no BlurEffect, render loops or gameplay changes.
+-- Nocturne UI 4.0: graphite surfaces, amethyst controls and an icy signature.
+-- Static gradients only. No blur, per-frame animation, layout or input changes.
 local P = {
-    background = Color3.fromRGB(13, 13, 23),
-    panel = Color3.fromRGB(23, 21, 35),
-    tile = Color3.fromRGB(33, 30, 48),
-    border = Color3.fromRGB(107, 89, 143),
-    text = Color3.fromRGB(246, 242, 253),
-    dim = Color3.fromRGB(195, 188, 216),
-    accent = Color3.fromRGB(178, 140, 245),
-    off = Color3.fromRGB(65, 59, 82),
-    positive = Color3.fromRGB(124, 210, 170),
-    muted = Color3.fromRGB(151, 141, 181),
+    background = Color3.fromRGB(12, 12, 23),
+    panel = Color3.fromRGB(21, 20, 35),
+    tile = Color3.fromRGB(33, 30, 52),
+    border = Color3.fromRGB(101, 88, 140),
+    text = Color3.fromRGB(248, 246, 255),
+    dim = Color3.fromRGB(199, 193, 221),
+    accent = Color3.fromRGB(185, 143, 251),
+    off = Color3.fromRGB(61, 58, 84),
+    positive = Color3.fromRGB(117, 216, 179),
+    muted = Color3.fromRGB(153, 145, 180),
+    navIdle = Color3.fromRGB(28, 27, 46),
+    navHover = Color3.fromRGB(45, 37, 68),
+    navSelected = Color3.fromRGB(67, 45, 105),
+    choiceIdle = Color3.fromRGB(43, 39, 62),
+    choiceSelected = Color3.fromRGB(82, 58, 125),
 }
 -- На телефоне даже альбомный экран остаётся одноколоночным: элементы
 -- управления не должны уменьшаться до нечитабельного размера.
@@ -819,8 +824,8 @@ local aura = mk("Frame", {
 }, gui)
 round(aura, 18)
 mk("UIStroke", {
-    Color = Color3.fromRGB(133, 64, 241),
-    Thickness = 8, Transparency = 0.87,
+    Color = Color3.fromRGB(151, 90, 234),
+    Thickness = 7, Transparency = 0.87,
 }, aura)
 local auraInner = mk("Frame", {
     Name = "VioletAuraCore", Size = UDim2.fromScale(1, 1),
@@ -828,7 +833,7 @@ local auraInner = mk("Frame", {
 }, aura)
 round(auraInner, 18)
 mk("UIStroke", {
-    Color = P.accent, Thickness = 2, Transparency = 0.62,
+    Color = P.accent, Thickness = 2, Transparency = 0.68,
 }, auraInner)
 local auraScale = mk("UIScale", {Scale = uiBaseScale}, aura)
 local panel = mk("Frame", {
@@ -841,10 +846,10 @@ local panel = mk("Frame", {
     Active = true, ClipsDescendants = true, ZIndex = 2,
 }, gui)
 round(panel, 18)
-mk("UIStroke", {Color = P.accent, Transparency = 0.36, Thickness = 1}, panel)
+mk("UIStroke", {Color = P.border, Transparency = 0.18, Thickness = 1}, panel)
 mk("UIGradient", {Rotation = 110,
-    Color = ColorSequence.new(Color3.fromRGB(30, 25, 45),
-        Color3.fromRGB(13, 12, 21))}, panel)
+    Color = ColorSequence.new(Color3.fromRGB(33, 26, 51),
+        Color3.fromRGB(11, 12, 23))}, panel)
 local panelScale = mk("UIScale", {Scale = uiBaseScale}, panel)
 local function syncVioletAura()
     if not panel.Parent or not aura.Parent then return end
@@ -900,8 +905,8 @@ end
 local cornerWash = mk("Frame", {
     Name = "VioletCornerWash", AnchorPoint = Vector2.new(1, 1),
     Position = UDim2.fromScale(1, 1), Size = UDim2.fromOffset(310, 190),
-    BackgroundColor3 = Color3.fromRGB(73, 47, 116),
-    BackgroundTransparency = 0.79, BorderSizePixel = 0, Active = false,
+    BackgroundColor3 = Color3.fromRGB(77, 52, 126),
+    BackgroundTransparency = 0.86, BorderSizePixel = 0, Active = false,
 }, panel)
 round(cornerWash, 110)
 mk("UIGradient", {
@@ -911,27 +916,42 @@ mk("UIGradient", {
         NumberSequenceKeypoint.new(1, 0.24),
     }),
 }, cornerWash)
-mk("Frame", {
-    Name = "TopAccent", BorderSizePixel = 0,
-    BackgroundColor3 = P.accent,
-    Position = UDim2.fromOffset(19, 0), Size = UDim2.fromOffset(139, 2),
-}, panel)
 local bar = mk("Frame", {
-    Name = "DragBar", BackgroundColor3 = Color3.fromRGB(25, 23, 39),
+    Name = "DragBar", BackgroundColor3 = Color3.fromRGB(23, 21, 39),
     BackgroundTransparency = 0,
     Size = UDim2.new(1, 0, 0, 76), Active = true,
 }, panel)
 -- Static gradient only; no perpetual UI animation or extra frame hooks.
 mk("UIGradient", {Rotation = 0,
-    Color = ColorSequence.new(Color3.fromRGB(40, 31, 59),
-        Color3.fromRGB(21, 19, 34))}, bar)
+    Color = ColorSequence.new(Color3.fromRGB(39, 28, 61),
+        Color3.fromRGB(19, 20, 36))}, bar)
+-- Deliberate 3px cyan-to-amethyst signature; decorative, never captures input.
+local signature = mk("Frame", {
+    Name = "NocturneSignature", Position = UDim2.fromOffset(17, 0),
+    Size = UDim2.new(0.47, -38, 0, 3),
+    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+    BorderSizePixel = 0, Active = false,
+}, bar)
+round(signature, 2)
+mk("UIGradient", {Rotation = 0,
+    Color = ColorSequence.new(Color3.fromRGB(117, 216, 224),
+        P.accent)}, signature)
 local emblem = mk("Frame", {
-    Name = "BrandMark", Visible = true, BackgroundColor3 = Color3.fromRGB(69, 47, 105),
+    Name = "BrandMark", Visible = true, BackgroundColor3 = Color3.fromRGB(71, 48, 113),
     BorderSizePixel = 0, Position = UDim2.fromOffset(17, 16),
     Size = UDim2.fromOffset(40, 40),
 }, bar)
-round(emblem, 10)
-mk("UIStroke", {Color = P.accent, Thickness = 1, Transparency = 0.26}, emblem)
+round(emblem, 11)
+mk("UIStroke", {Color = P.accent, Thickness = 1, Transparency = 0.28}, emblem)
+mk("UIGradient", {Rotation = 130,
+    Color = ColorSequence.new(Color3.fromRGB(101, 68, 153),
+        Color3.fromRGB(48, 36, 82))}, emblem)
+mk("Frame", {
+    Name = "BrandFacet", Position = UDim2.fromOffset(7, 7),
+    Size = UDim2.fromOffset(12, 2), BorderSizePixel = 0,
+    BackgroundColor3 = Color3.fromRGB(155, 234, 237),
+    BackgroundTransparency = 0.20, Active = false,
+}, emblem)
 mk("TextLabel", {
     BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
     Text = "124", Font = Enum.Font.GothamBold,
@@ -947,7 +967,7 @@ mk("TextLabel", {
 mk("TextLabel", {
     Name = "BrandCaption", BackgroundTransparency = 1,
     Position = UDim2.fromOffset(67, 38), Size = UDim2.fromOffset(151, 16),
-    Text = "CONTROL CENTER  •  v" .. CONFIG.Version,
+    Text = "NOCTURNE  /  v" .. CONFIG.Version,
     TextColor3 = P.muted, Font = Enum.Font.Code,
     TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
     TextTruncate = Enum.TextTruncate.AtEnd,
@@ -991,22 +1011,22 @@ local contentPlate = mk("Frame", {
     Name = "PremiumContentPlate",
     Position = UDim2.fromOffset(207, 81),
     Size = UDim2.new(1, -220, 1, -121),
-    BackgroundColor3 = Color3.fromRGB(22, 21, 35),
+    BackgroundColor3 = Color3.fromRGB(21, 20, 37),
     BorderSizePixel = 0, ClipsDescendants = true,
 }, panel)
 round(contentPlate, 16)
-mk("UIStroke", {Color = P.border, Transparency = 0.52, Thickness = 1}, contentPlate)
+mk("UIStroke", {Color = P.border, Transparency = 0.46, Thickness = 1}, contentPlate)
 mk("UIGradient", {
-    Rotation = 20,
-    Color = ColorSequence.new(Color3.fromRGB(28, 25, 42),
-        Color3.fromRGB(17, 16, 29)),
+    Rotation = 18,
+    Color = ColorSequence.new(Color3.fromRGB(32, 27, 48),
+        Color3.fromRGB(15, 16, 30)),
 }, contentPlate)
 local plateShine = mk("Frame", {
     Name = "VioletHeaderSheen", AnchorPoint = Vector2.new(1, 0),
     Position = UDim2.new(1, 0, 0, 0),
     Size = UDim2.new(0.52, 0, 0, 125),
-    BackgroundColor3 = Color3.fromRGB(90, 61, 144),
-    BackgroundTransparency = 0.88, BorderSizePixel = 0, Active = false,
+    BackgroundColor3 = Color3.fromRGB(108, 76, 158),
+    BackgroundTransparency = 0.91, BorderSizePixel = 0, Active = false,
 }, contentPlate)
 round(plateShine, 68)
 mk("UIGradient", {
@@ -1020,14 +1040,14 @@ mk("UIGradient", {
 -- Reference 403VIP: permanent LEFT navigation in desktop and portrait layouts.
 -- The narrow sidebar preserves a large invisible click region for each tab.
 local tabs = mk("Frame", {
-    Name = "VisualsNavigation", BackgroundColor3 = Color3.fromRGB(18, 17, 30),
+    Name = "VisualsNavigation", BackgroundColor3 = Color3.fromRGB(19, 18, 31),
     BorderSizePixel = 0,
     Position = UDim2.fromOffset(0, 76), Size = UDim2.new(0, 196, 1, -76),
     ClipsDescendants = true,
 }, panel)
 mk("UIGradient", {Rotation = 90,
-    Color = ColorSequence.new(Color3.fromRGB(27, 24, 43),
-        Color3.fromRGB(17, 16, 28))}, tabs)
+    Color = ColorSequence.new(Color3.fromRGB(29, 24, 45),
+        Color3.fromRGB(16, 17, 29))}, tabs)
 local sidebarAura = mk("Frame", {
     Name = "SidebarVioletSheen", AnchorPoint = Vector2.new(0, 1),
     Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 150),
@@ -1227,7 +1247,7 @@ for idx, tab in ipairs(navigation) do
     local key = tab.key
     local button = mk("TextButton", {
         Name = key .. "Tab", LayoutOrder = idx,
-        BackgroundColor3 = Color3.fromRGB(30, 28, 47),
+        BackgroundColor3 = P.navIdle,
         BorderSizePixel = 0,
         Size = UDim2.new(1, -6, 0, 56),
         Text = tab.symbol .. "  " .. tab.label,
@@ -1236,25 +1256,29 @@ for idx, tab in ipairs(navigation) do
         TextXAlignment = Enum.TextXAlignment.Center,
         TextColor3 = P.dim, AutoButtonColor = false, Active = true,
     }, navSlots)
-    round(button, 9)
+    round(button, 10)
     tabOutlines[key] = mk("UIStroke", {Color = P.accent, Transparency = 0.96, Thickness = 1}, button)
     -- Mouse hover is optional decoration; the click path is unchanged.
     connect(button.MouseEnter, function()
         if alive and currentPage ~= key then
-            button.BackgroundColor3 = Color3.fromRGB(47, 40, 68)
+            button.BackgroundColor3 = P.navHover
         end
     end)
     connect(button.MouseLeave, function()
         if alive and currentPage ~= key then
-            button.BackgroundColor3 = Color3.fromRGB(30, 28, 47)
+            button.BackgroundColor3 = P.navIdle
         end
     end)
     tabButtons[key] = button
     tabUnderline[key] = mk("Frame", {
         Name = "ActiveLine", BackgroundColor3 = P.accent,
-        BorderSizePixel = 0, Position = UDim2.new(0.5, -13, 1, -3),
-        Size = UDim2.fromOffset(26, 2), Visible = false,
+        BorderSizePixel = 0, Position = UDim2.fromOffset(3, 10),
+        Size = UDim2.fromOffset(3, 28), Visible = false, Active = false,
     }, button)
+    round(tabUnderline[key], 2)
+    mk("UIGradient", {Rotation = 90,
+        Color = ColorSequence.new(Color3.fromRGB(117, 216, 224),
+            P.accent)}, tabUnderline[key])
     local page = mk("Frame", {
         Name = key .. "Page", BackgroundTransparency = 1,
         Position = UDim2.fromOffset(12, 82),
@@ -1317,8 +1341,11 @@ do
             Name = "Metric_" .. spec[1], BackgroundColor3 = P.tile,
             BorderSizePixel = 0, Size = UDim2.fromOffset(120, 105),
         }, cardsFrame)
-        round(card, 3)
-        mk("UIStroke", {Color = P.border, Transparency = 0.28, Thickness = 1}, card)
+        round(card, 11)
+        mk("UIStroke", {Color = P.border, Transparency = 0.50, Thickness = 1}, card)
+        mk("UIGradient", {Rotation = 25,
+            Color = ColorSequence.new(Color3.fromRGB(49, 39, 72),
+                Color3.fromRGB(26, 27, 45))}, card)
         mk("Frame", {Name = "MetricRule", BorderSizePixel = 0,
             Position = UDim2.fromOffset(13, 9), Size = UDim2.fromOffset(18, 2),
             BackgroundColor3 = P.accent}, card)
@@ -1349,8 +1376,11 @@ do
         BorderSizePixel = 0, Position = UDim2.fromOffset(0, 202),
         Size = UDim2.new(0.66, -7, 0, 242),
     }, content)
-    round(chart, 3)
-    mk("UIStroke", {Color = P.border, Transparency = 0.25}, chart)
+    round(chart, 12)
+    mk("UIStroke", {Color = P.border, Transparency = 0.43}, chart)
+    mk("UIGradient", {Rotation = 110,
+        Color = ColorSequence.new(Color3.fromRGB(35, 29, 52),
+            Color3.fromRGB(22, 23, 39))}, chart)
     mk("TextLabel", {
         BackgroundTransparency = 1, Position = UDim2.fromOffset(17, 12),
         Size = UDim2.new(1, -34, 0, 26),
@@ -1379,8 +1409,11 @@ do
         BorderSizePixel = 0, Position = UDim2.new(0.66, 7, 0, 202),
         Size = UDim2.new(0.34, -7, 0, 242),
     }, content)
-    round(actions, 3)
-    mk("UIStroke", {Color = P.border, Transparency = 0.25}, actions)
+    round(actions, 12)
+    mk("UIStroke", {Color = P.border, Transparency = 0.43}, actions)
+    mk("UIGradient", {Rotation = 90,
+        Color = ColorSequence.new(Color3.fromRGB(35, 29, 52),
+            Color3.fromRGB(22, 23, 39))}, actions)
     mk("TextLabel", {
         BackgroundTransparency = 1, Position = UDim2.fromOffset(13, 12),
         Size = UDim2.new(1, -26, 0, 25),
@@ -1449,7 +1482,11 @@ do
         Position = UDim2.fromOffset(0, 462), Size = UDim2.new(1, 0, 0, 64),
         BorderSizePixel = 0,
     }, content)
-    round(info, 3)
+    round(info, 10)
+    mk("UIStroke", {Color = P.border, Transparency = 0.55, Thickness = 1}, info)
+    mk("UIGradient", {Rotation = 0,
+        Color = ColorSequence.new(Color3.fromRGB(40, 32, 59),
+            Color3.fromRGB(28, 26, 46))}, info)
     mk("TextLabel", {
         BackgroundTransparency = 1, Position = UDim2.fromOffset(17, 9),
         Size = UDim2.new(1, -30, 0, 20),
@@ -1727,12 +1764,11 @@ local function showPage(key)
     for name, page in pairs(pages) do
         local selected = name == key
         page.Visible = selected
-        tabButtons[name].BackgroundColor3 = selected and Color3.fromRGB(70, 47, 108)
-            or Color3.fromRGB(30, 28, 47)
+        tabButtons[name].BackgroundColor3 = selected and P.navSelected or P.navIdle
         tabButtons[name].TextColor3 = selected and P.text or P.dim
         tabButtons[name].Font = selected and Enum.Font.GothamBold or Enum.Font.GothamMedium
         tabUnderline[name].Visible = selected
-        tabOutlines[name].Transparency = selected and 0.28 or 0.92
+        tabOutlines[name].Transparency = selected and 0.24 or 0.90
     end
 end
 for name, button in pairs(tabButtons) do

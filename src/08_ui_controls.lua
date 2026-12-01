@@ -21,6 +21,9 @@ local function addSection(page, title, subtitle)
         BorderSizePixel = 0, Position = UDim2.fromOffset(4, hero and 11 or 7),
         Size = UDim2.fromOffset(hero and 4 or 3, hero and 23 or 19)}, container)
     round(sectionBar, 2)
+    mk("UIGradient", {Rotation = 90,
+        Color = ColorSequence.new(Color3.fromRGB(117, 216, 224),
+            P.accent)}, sectionBar)
     mk("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(18, hero and 5 or 3),
@@ -47,8 +50,8 @@ local function addToggle(page, title, description, key, onChanged)
         AutoButtonColor = false, Text = "",
     }, columnFor(page))
     registerWidget(page, row)
-    round(row, 11)
-    local rowBorder = mk("UIStroke", {Color = P.border, Transparency = 0.58, Thickness = 1}, row)
+    round(row, 12)
+    local rowBorder = mk("UIStroke", {Color = P.border, Transparency = 0.57, Thickness = 1}, row)
     local activeAccent = mk("Frame", {
         Name = "ToggleActiveRail", BackgroundColor3 = P.accent,
         BackgroundTransparency = 0.12, BorderSizePixel = 0,
@@ -56,9 +59,12 @@ local function addToggle(page, title, description, key, onChanged)
         Visible = false, Active = false,
     }, row)
     round(activeAccent, 2)
+    mk("UIGradient", {Rotation = 90,
+        Color = ColorSequence.new(Color3.fromRGB(117, 216, 224),
+            P.accent)}, activeAccent)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(42, 35, 61),
-            Color3.fromRGB(29, 25, 43))}, row)
+        Color = ColorSequence.new(Color3.fromRGB(48, 39, 69),
+            Color3.fromRGB(28, 27, 47))}, row)
     mk("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(16, 9), Size = UDim2.new(1, -79, 0, 22),
@@ -116,7 +122,7 @@ local function addToggle(page, title, description, key, onChanged)
         pillBorder.Color = enabled and P.accent or P.border
         pillBorder.Transparency = enabled and 0.17 or 0.64
         rowBorder.Color = enabled and P.accent or P.border
-        rowBorder.Transparency = enabled and 0.24 or 0.70
+        rowBorder.Transparency = enabled and 0.30 or 0.66
     end
     refreshToggles[key] = update
     local function onRowActivated()
@@ -276,16 +282,16 @@ local function addButton(page, text, description, handler)
         Text = "", AutoButtonColor = true, BorderSizePixel = 0,
     }, columnFor(page))
     registerWidget(page, button)
-    round(button, 11)
-    mk("UIStroke", {Color = P.border, Transparency = 0.66, Thickness = 1}, button)
+    round(button, 12)
+    mk("UIStroke", {Color = P.border, Transparency = 0.56, Thickness = 1}, button)
     mk("Frame", {
         Name = "ActionAccent", BackgroundColor3 = P.accent, BorderSizePixel = 0,
         BackgroundTransparency = 0.15, Position = UDim2.fromOffset(5, 18),
         Size = UDim2.fromOffset(3, 25), Active = false,
     }, button)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(43, 35, 63),
-            Color3.fromRGB(30, 26, 45))}, button)
+        Color = ColorSequence.new(Color3.fromRGB(50, 39, 70),
+            Color3.fromRGB(28, 26, 46))}, button)
     mk("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(17, 9), Size = UDim2.new(1, -51, 0, 22),
@@ -320,8 +326,11 @@ local function addSlider(page, title, description, key, minValue, maxValue, step
         BackgroundColor3 = P.tile, BorderSizePixel = 0,
     }, columnFor(page))
     registerWidget(page, container)
-    round(container, 11)
-    mk("UIStroke", {Color = P.border, Transparency = 0.68, Thickness = 1}, container)
+    round(container, 12)
+    mk("UIStroke", {Color = P.border, Transparency = 0.56, Thickness = 1}, container)
+    mk("UIGradient", {Rotation = 0,
+        Color = ColorSequence.new(Color3.fromRGB(44, 37, 64),
+            Color3.fromRGB(28, 27, 46))}, container)
     mk("TextLabel", {
         BackgroundTransparency = 1, Position = UDim2.fromOffset(15, 10),
         Size = UDim2.new(1, -115, 0, 20), Text = title,
@@ -348,7 +357,7 @@ local function addSlider(page, title, description, key, minValue, maxValue, step
     }, container)
     local track = mk("Frame", {
         Name = "Track", BorderSizePixel = 0,
-        BackgroundColor3 = Color3.fromRGB(68, 61, 90),
+        BackgroundColor3 = Color3.fromRGB(66, 60, 90),
         Position = UDim2.new(0, 6, 0.5, -3),
         Size = UDim2.new(1, -12, 0, 6),
     }, touchArea)
@@ -358,12 +367,16 @@ local function addSlider(page, title, description, key, minValue, maxValue, step
         BackgroundColor3 = P.accent, Size = UDim2.fromScale(0, 1),
     }, track)
     round(fill, 3)
+    mk("UIGradient", {Rotation = 0,
+        Color = ColorSequence.new(Color3.fromRGB(111, 209, 224),
+            P.accent)}, fill)
     local thumb = mk("Frame", {
         Name = "Thumb", AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(16, 16),
         BackgroundColor3 = Color3.fromRGB(248, 243, 255), BorderSizePixel = 0,
     }, track)
     round(thumb, 8)
+    mk("UIStroke", {Color = P.accent, Transparency = 0.25, Thickness = 1}, thumb)
 
     local function repaint()
         if not container.Parent then return end
@@ -548,21 +561,28 @@ local function addChoice(page, label, choices, key, callback)
     local row = mk("Frame", {Name = key .. "Choices", Size = UDim2.new(1, 0, 0, 72),
         BackgroundColor3 = P.tile, BorderSizePixel = 0}, columnFor(page))
     registerWidget(page, row)
-    round(row, 11)
-    mk("UIStroke", {Color = P.border, Transparency = 0.64, Thickness = 1}, row)
+    round(row, 12)
+    mk("UIStroke", {Color = P.border, Transparency = 0.56, Thickness = 1}, row)
+    mk("UIGradient", {Rotation = 0,
+        Color = ColorSequence.new(Color3.fromRGB(44, 36, 62),
+            Color3.fromRGB(28, 27, 46))}, row)
     mk("TextLabel", {Text = label, BackgroundTransparency = 1, Font = Enum.Font.GothamMedium,
         TextSize = 12, TextColor3 = P.text,
         Position = UDim2.fromOffset(13, 7), Size = UDim2.new(1, -26, 0, 20),
         TextXAlignment = Enum.TextXAlignment.Left}, row)
-    local buttons = {}
+    local buttons, outlines = {}, {}
     local function repaint()
         for _, option in ipairs(choices) do
             local button = buttons[option.value]
             if button and button.Parent then
                 local enabled = state[key] == option.value
-                button.BackgroundColor3 = enabled and Color3.fromRGB(91, 59, 139)
-                    or Color3.fromRGB(45, 41, 64)
+                button.BackgroundColor3 = enabled and P.choiceSelected or P.choiceIdle
                 button.TextColor3 = enabled and P.text or P.dim
+                local outline = outlines[option.value]
+                if outline then
+                    outline.Color = enabled and P.accent or P.border
+                    outline.Transparency = enabled and 0.25 or 0.78
+                end
             end
         end
     end
@@ -572,7 +592,10 @@ local function addChoice(page, label, choices, key, callback)
             TextSize = 10, Font = Enum.Font.GothamBold,
             Position = UDim2.new((i - 1) / #choices, 7, 0, 34),
             Size = UDim2.new(1 / #choices, -14 / #choices, 0, 30)}, row)
-        round(button, 6)
+        round(button, 7)
+        outlines[option.value] = mk("UIStroke", {
+            Color = P.border, Transparency = 0.78, Thickness = 1,
+        }, button)
         buttons[option.value] = button
         safeActivate(button, function()
             if not alive then return end
