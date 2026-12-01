@@ -274,8 +274,8 @@ def main() -> int:
               "local function aimFrame(dt)",
               "local function refreshESP()",
               "local function applyResponsiveLayout()")), failures)
-    check("Control Center v1.6.2 header label",
-          "CONTROL CENTER  •  v" in hub, failures)
+    check("Nocturne v1.6.2 header label",
+          "NOCTURNE  /  v" in hub, failures)
     check("Premium UI 3.0 stable visual primitives",
           all(token in hub for token in (
               'Name = "NavigationOverline"',
