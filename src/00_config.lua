@@ -129,7 +129,7 @@ local CONFIG = {
     FrameTimeWindow = 240, -- Скользящее окно; 1% low — по худшим кадрам.
     FrameTimeSpikeMs = 50,
     EspCacheIdleSeconds = 2.0, -- Переиспользование без долгих невидимых устаревших объектов.
-    EspCacheMaxExtra = 4, -- Всего не более 4 скрытых Highlight сверх лимита.
+    EspCacheMaxExtra = 12, -- Короткий кэш до 12 скрытых меток снижает пересоздание при StreamingEnabled.
     -- LITE: chat/BHOP constants removed.
     FullBrightBrightness = 2.1,
     FullBrightAmbient = Color3.fromRGB(170, 170, 170),

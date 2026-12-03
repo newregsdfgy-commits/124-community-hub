@@ -38,8 +38,8 @@ test("corner-box replaces four full edges with eight re-used partial segments",(
   assert.equal((overlays.match(/setLine\(item\.box\[\d+\]/g)||[]).length,8);
   assert.match(overlays,/drawCornerBox\(item, top, bottom, state\.espLineThickness, getPlayerColor\(player\)\)/);
   assert.match(cfg,/ShapeNewLinesPerDraw = 12/);
-  assert.match(overlays,/local budget = tier == "ECO"/);
-  assert.doesNotMatch(overlays,/budget = math\.min\(budget, CONFIG\.GuardShapeMaxL/);
+  assert.match(overlays,/local budget = math\.min\(espLimit\(\), CONFIG\.EspShapeQualityLimit\)/);
+  assert.doesNotMatch(overlays,/local budget = tier == "ECO"/);
 });
 test("original ESP switches, team colors, range, tracer and cleanup remain",()=>{
   for(const flag of ["esp","tracers","espBox","names","health","distance",

@@ -129,7 +129,7 @@ local CONFIG = {
     FrameTimeWindow = 240, -- Скользящее окно; 1% low — по худшим кадрам.
     FrameTimeSpikeMs = 50,
     EspCacheIdleSeconds = 2.0, -- Переиспользование без долгих невидимых устаревших объектов.
-    EspCacheMaxExtra = 4, -- Всего не более 4 скрытых Highlight сверх лимита.
+    EspCacheMaxExtra = 12, -- Короткий кэш до 12 скрытых меток снижает пересоздание при StreamingEnabled.
     -- LITE: chat/BHOP constants removed.
     FullBrightBrightness = 2.1,
     FullBrightAmbient = Color3.fromRGB(170, 170, 170),
@@ -1261,6 +1261,22 @@ local function setIfDifferent(instance, property, value)
     if instance[property] ~= value then instance[property] = value end
 end
 
+-- ESP 2.1: same-character streaming/API interruptions hide existing visuals,
+-- but do not destroy and reallocate otherwise-valid Highlight/Billboard.
+-- Never reuse the previous character's position or render missing data.
+local function suspendEspRender(item)
+    if item.inactiveSince == nil then item.inactiveSince = os.clock() end
+    if isLive(item.highlight) then
+        setIfDifferent(item.highlight, "Enabled", false)
+    end
+    if isLive(item.billboard) then
+        setIfDifferent(item.billboard, "Enabled", false)
+    end
+    if item.tracer and item.tracer.Parent then
+        setIfDifferent(item.tracer, "Visible", false)
+    end
+end
+
 local function updatePlayer(player, myRoot, allowCreate)
     if not state.esp or player.Parent ~= Players then
         deleteRender(player)
@@ -1268,11 +1284,20 @@ local function updatePlayer(player, myRoot, allowCreate)
     end
     local character = player.Character
     local head, root, hum = espParts(character)
-    if not (character and head and root) or (hum and hum.Health <= 0) then
-        deleteRender(player)
-        return
-    end
     local item = renderData[player]
+    if not character or (hum and hum.Health <= 0) then
+        deleteRender(player)
+        return false
+    end
+    if not (head and root) then
+        if item and item.character == character
+            and isLive(item.highlight) and isLive(item.billboard) then
+            suspendEspRender(item)
+        else
+            deleteRender(player)
+        end
+        return false
+    end
     if item and (item.character ~= character or not isLive(item.highlight)
         or not isLive(item.billboard) or not isLive(item.nameChip)
         or not isLive(item.healthFill) or not isLive(item.distanceLabel)) then
@@ -1488,11 +1513,19 @@ local function refreshESP()
     end
     for i = 1, limit do
         local player = candidates[i].player
-        keep[player] = true
         -- Distribute heavyweight GUI allocation over several scans.
         local ok, createdOrError = pcall(updatePlayer, player, myRoot, createBudget > 0)
         if not ok then
-            deleteRender(player)
+            -- A temporary property/streaming error should not force another
+            -- expensive construction next scan. Hide, then retry with live data.
+            local item = renderData[player]
+            if item and item.character == player.Character
+                and isLive(item.highlight) and isLive(item.billboard) then
+                local suspended = pcall(suspendEspRender, item)
+                if not suspended then deleteRender(player) end
+            else
+                deleteRender(player)
+            end
             perfCounters.espVisual.renderFailures = perfCounters.espVisual.renderFailures + 1
             local now = os.clock()
             if now - perfCounters.espVisual.scanErrorAt > 3 then
@@ -1503,7 +1536,10 @@ local function refreshESP()
         elseif createdOrError then
             createBudget = createBudget - 1
         end
-        if renderData[player] then
+        local activeItem = renderData[player]
+        if activeItem and activeItem.inactiveSince == nil then
+            -- Never publish suspended/incomplete render items as active.
+            keep[player] = true
             ordered[#ordered + 1] = player
         else
             perfCounters.espVisual.deferredCreates = perfCounters.espVisual.deferredCreates + 1
@@ -1519,13 +1555,10 @@ local function refreshESP()
             if invalid or expired or cached >= CONFIG.EspCacheMaxExtra then
                 deleteRender(player)
             else
-                -- Скрытые объекты сохраняют только невидимый кэш на 3.5 сек.
-                -- Не должны оставаться линии/подсветка вне выбранного TOP N.
-                if not item.inactiveSince then item.inactiveSince = now end
+                -- Hidden cache preserves valid objects for rapid recovery.
+                -- Suspended items are never displayed outside the active TOP N.
                 cached = cached + 1
-                setIfDifferent(item.highlight, "Enabled", false)
-                setIfDifferent(item.billboard, "Enabled", false)
-                if item.tracer then setIfDifferent(item.tracer, "Visible", false) end
+                suspendEspRender(item)
             end
         end
     end
@@ -6594,12 +6627,10 @@ local function refreshShapes()
     local activeCount, active = 0, perfCounters.espVisual.active
     local radiusStuds = math.min(state.espRangeMeters, state.espBoxMaxMeters) / CONFIG.StudMeters
     local radiusSquared = radiusStuds * radiusStuds
-    local tier = visualPerfTier()
-    local budget = tier == "ECO" and CONFIG.EspShapeEcoLimit
-        or tier == "QUALITY" and CONFIG.EspShapeQualityLimit
-        or CONFIG.EspShapeBalancedLimit
-    -- Guard only throttles draw Hz. Removing boxes when FPS crosses a
-    -- threshold causes the reported random-looking ESP disappear/reappear.
+    -- ESP 2.1: performance tiers may reduce draw Hz and new GUI quotas,
+    -- but must never evict a valid box merely because FPS crossed a boundary.
+    -- The stable cap of 32 bounds 2D objects across all performance modes.
+    local budget = math.min(espLimit(), CONFIG.EspShapeQualityLimit)
     table.clear(active)
     for _, player in ipairs(perfCounters.espVisual.ordered) do
         if activeCount >= budget then break end

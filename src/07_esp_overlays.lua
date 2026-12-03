@@ -182,12 +182,10 @@ local function refreshShapes()
     local activeCount, active = 0, perfCounters.espVisual.active
     local radiusStuds = math.min(state.espRangeMeters, state.espBoxMaxMeters) / CONFIG.StudMeters
     local radiusSquared = radiusStuds * radiusStuds
-    local tier = visualPerfTier()
-    local budget = tier == "ECO" and CONFIG.EspShapeEcoLimit
-        or tier == "QUALITY" and CONFIG.EspShapeQualityLimit
-        or CONFIG.EspShapeBalancedLimit
-    -- Guard only throttles draw Hz. Removing boxes when FPS crosses a
-    -- threshold causes the reported random-looking ESP disappear/reappear.
+    -- ESP 2.1: performance tiers may reduce draw Hz and new GUI quotas,
+    -- but must never evict a valid box merely because FPS crossed a boundary.
+    -- The stable cap of 32 bounds 2D objects across all performance modes.
+    local budget = math.min(espLimit(), CONFIG.EspShapeQualityLimit)
     table.clear(active)
     for _, player in ipairs(perfCounters.espVisual.ordered) do
         if activeCount >= budget then break end
