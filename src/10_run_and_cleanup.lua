@@ -264,6 +264,8 @@ task.spawn(function()
         end
         if not state.booster then boosterPro.retryPendingGraphics() end
         stats.Visible = state.hud
+        -- ECO/critical Performance Guard pauses decorative glow without a worker.
+        if boosterPro.syncGlowAnimation then boosterPro.syncGlowAnimation() end
         if boosterPro.dashboard then boosterPro.dashboard.update() end
         if boosterPro.label and boosterPro.label.Parent then
             boosterPro.label.Text = boosterPro.readout()

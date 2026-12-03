@@ -9,7 +9,7 @@ const footer=fs.readFileSync("src/09_misc_and_diagnostics.lua","utf8");
 const aim=fs.readFileSync("src/04_lighting_and_booster.lua","utf8");
 
 test("premium palette is centralized and decorative effects are static",()=>{
-    assert.match(gui,/Nocturne UI 4\.1/);
+    assert.match(gui,/Nocturne UI 4\.2/);
     assert.match(gui,/background = Color3\.fromRGB\(12, 12, 23\)/);
     assert.match(gui,/accent = Color3\.fromRGB\(185, 143, 251\)/);
     assert.match(gui,/positive = Color3\.fromRGB\(117, 216, 179\)/);

@@ -433,8 +433,11 @@ local function addAimModeSelector(page)
         BackgroundColor3 = P.tile, BorderSizePixel = 0,
     }, columnFor(page))
     registerWidget(page, container)
-    round(container, 3)
+    round(container, 10)
     mk("UIStroke", {Color = P.border, Transparency = 0.48, Thickness = 1}, container)
+    mk("UIGradient", {Rotation = 0,
+        Color = ColorSequence.new(Color3.fromRGB(46, 37, 67),
+            Color3.fromRGB(27, 27, 47))}, container)
     mk("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(10, 5), Size = UDim2.new(1, -20, 0, 16),
@@ -451,15 +454,19 @@ local function addAimModeSelector(page)
         {value = "body", text = "ТЕЛО"},
         {value = "legs", text = "НОГИ"},
     }
-    local buttons = {}
+    local buttons, outlines = {}, {}
     local function repaint()
         for _, mode in ipairs(modes) do
             local button = buttons[mode.value]
             if button and button.Parent then
                 local selected = state.aimMode == mode.value
-                button.BackgroundColor3 = selected and Color3.fromRGB(111, 61, 170)
-                    or Color3.fromRGB(42, 35, 57)
+                button.BackgroundColor3 = selected and P.choiceSelected or P.choiceIdle
                 button.TextColor3 = selected and P.text or P.dim
+                local outline = outlines[mode.value]
+                if outline then
+                    outline.Color = selected and P.accent or P.border
+                    outline.Transparency = selected and 0.24 or 0.78
+                end
             end
         end
     end
@@ -472,7 +479,10 @@ local function addAimModeSelector(page)
             Text = mode.text, Font = Enum.Font.GothamBold, TextSize = 10,
             TextColor3 = P.dim, AutoButtonColor = false,
         }, bar)
-        round(button, 3)
+        round(button, 7)
+        outlines[mode.value] = mk("UIStroke", {
+            Color = P.border, Transparency = 0.78, Thickness = 1,
+        }, button)
         buttons[mode.value] = button
         safeActivate(button, function()
             if not alive then return end
@@ -519,7 +529,8 @@ local function addAimKeybind(page)
         TextColor3 = P.accent, Font = Enum.Font.GothamBold,
         TextSize = 11, AutoButtonColor = true, Text = "",
     }, container)
-    round(keybindButton, 3)
+    round(keybindButton, 7)
+    mk("UIStroke", {Color = P.border, Transparency = 0.63, Thickness = 1}, keybindButton)
     local clear = mk("TextButton", {
         Name = "ClearAimKey", Position = UDim2.new(1, -65, 0, 43),
         Size = UDim2.fromOffset(55, 27),
@@ -528,7 +539,8 @@ local function addAimKeybind(page)
         Font = Enum.Font.GothamMedium, TextSize = 10,
         Text = "СБРОС", AutoButtonColor = true,
     }, container)
-    round(clear, 3)
+    round(clear, 7)
+    mk("UIStroke", {Color = P.border, Transparency = 0.66, Thickness = 1}, clear)
     local function repaint()
         if not keybindButton.Parent then return end
         if captureAimKey then

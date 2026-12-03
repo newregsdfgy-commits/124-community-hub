@@ -9,6 +9,8 @@ const pre=String.raw`
 local calls = {created=0,played=0,cancelled=0}
 local failCreate, failPlay = false, false
 local alive = true
+local state = {performanceMode="AUTO",performanceGuard=false}
+local perfCounters = {guard={level=0}}
 local Enum = {EasingStyle={Sine="Sine"},EasingDirection={InOut="InOut"}}
 local TweenInfo = {new=function(duration,style,direction,repeats,reverses)
     assert(repeats == -1 and reverses == true,"looping tween must be engine-owned")
@@ -74,6 +76,20 @@ assert(not glowActive and #glowTweens==0,"Play errors must not leak the tween or
 failPlay = false
 syncGlowAnimation()
 assert(glowActive,"failed animation must retry on next visibility notification")
+-- Existing maintenance worker drives ECO and Guard updates without another loop.
+state.performanceMode = "ECO"
+boosterPro.syncGlowAnimation()
+assert(not glowActive and #glowTweens==0,"ECO must pause decorative animation")
+state.performanceMode = "AUTO"
+boosterPro.syncGlowAnimation()
+assert(glowActive,"returning to AUTO must restart animation")
+state.performanceGuard = true
+perfCounters.guard.level = 2
+boosterPro.syncGlowAnimation()
+assert(not glowActive and #glowTweens==0,"critical Guard must pause animation")
+perfCounters.guard.level = 1
+boosterPro.syncGlowAnimation()
+assert(glowActive,"Guard recovery must resume animation")
 alive = false
 syncGlowAnimation()
 assert(not glowActive and #glowTweens==0,"unload must stop animations")

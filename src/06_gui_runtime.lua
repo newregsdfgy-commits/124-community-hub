@@ -22,6 +22,7 @@ local function abortPartialHub()
     pcall(boosterPro.stopWatchingPlayers)
     pcall(stopESPWatchers)
     if boosterPro.stopMenuGlow then pcall(boosterPro.stopMenuGlow) end
+    if boosterPro.stopNavTransitions then pcall(boosterPro.stopNavTransitions) end
     for player in pairs(renderData) do pcall(deleteRender, player) end
     if boosterPro.layoutCameraConnection then
         pcall(function() boosterPro.layoutCameraConnection:Disconnect() end)
@@ -762,8 +763,8 @@ local function uiSafeView(raw)
     return raw
 end
 local TweenService = game:GetService("TweenService")
--- Nocturne UI 4.1: graphite surfaces, restrained amethyst/cyan breathing glow.
--- TweenService owns the glow (no new RenderStepped / Heartbeat loops).
+-- Nocturne UI 4.2: graphite / amethyst surfaces, accessible dashboard
+-- and performance-aware motion. No new render or heartbeat animation loops.
 local P = {
     background = Color3.fromRGB(12, 12, 23),
     panel = Color3.fromRGB(21, 20, 35),
@@ -902,6 +903,7 @@ end
 local function hidePanelAnimation()
     if panelTween then panelTween:Cancel(); panelTween = nil end
     stopMenuGlow()
+    if boosterPro.stopNavTransitions then boosterPro.stopNavTransitions() end
     panelScale.Scale = uiBaseScale
 end
 -- Static violet inner corner wash (no postprocessing or animated objects).
@@ -962,8 +964,10 @@ stopMenuGlow = function()
 end
 boosterPro.stopMenuGlow = stopMenuGlow
 local function syncGlowAnimation()
+    local reducedMotion = state.performanceMode == "ECO"
+        or (state.performanceGuard and perfCounters.guard.level >= 2)
     if not alive or not gui.Parent or not panel.Parent
-        or not gui.Enabled or not panel.Visible then
+        or not gui.Enabled or not panel.Visible or reducedMotion then
         if glowActive then stopMenuGlow() end
         return
     end
@@ -990,12 +994,15 @@ local function syncGlowAnimation()
 end
 connect(panel:GetPropertyChangedSignal("Visible"), syncGlowAnimation)
 connect(gui:GetPropertyChangedSignal("Enabled"), syncGlowAnimation)
+-- Reuse the existing HUD maintenance worker; no new loop.
+boosterPro.syncGlowAnimation = syncGlowAnimation
 syncGlowAnimation()
 
-local emblem = mk("Frame", {
+local emblem = mk("TextButton", {
     Name = "BrandMark", Visible = true, BackgroundColor3 = Color3.fromRGB(71, 48, 113),
     BorderSizePixel = 0, Position = UDim2.fromOffset(17, 16),
     Size = UDim2.fromOffset(40, 40),
+    Text = "", AutoButtonColor = false, Active = true,
 }, bar)
 round(emblem, 11)
 mk("UIStroke", {Color = P.accent, Thickness = 1, Transparency = 0.28}, emblem)
@@ -1008,6 +1015,9 @@ mk("Frame", {
     BackgroundColor3 = Color3.fromRGB(155, 234, 237),
     BackgroundTransparency = 0.20, Active = false,
 }, emblem)
+-- Direct bar child: existing header drag guard recognises TextButton
+-- and won't begin dragging when the logo is clicked.
+local dashboardShortcut = emblem
 mk("TextLabel", {
     BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
     Text = "124", Font = Enum.Font.GothamBold,
@@ -1155,6 +1165,14 @@ local navigationLayout = mk("UIListLayout", {
 }, navSlots)
 local tabButtons, tabUnderline, tabOutlines, pages, pageColumns = {}, {}, {}, {}, {}
 local currentPage = "ESP"
+-- Only the outgoing and selected strokes animate during a navigation click.
+local navStrokeTweens = {}
+boosterPro.stopNavTransitions = function()
+    for name, tween in pairs(navStrokeTweens) do
+        pcall(function() tween:Cancel() end)
+        navStrokeTweens[name] = nil
+    end
+end
 -- Защита от ложных нажатий: палец сдвигает страницу, а не переключатель.
 local scrollFrames = {navSlots}
 local touchGestures = setmetatable({}, {__mode = "k"})
@@ -1804,6 +1822,7 @@ end
 
 local function showPage(key)
     if not pages[key] then return end
+    local previousPage = currentPage
     sliderDrag = nil -- Смена вкладки отменяет незавершённое перетаскивание.
     if key ~= "AIM" and captureAimKey then
         captureAimKey = false
@@ -1827,9 +1846,36 @@ local function showPage(key)
         tabButtons[name].TextColor3 = selected and P.text or P.dim
         tabButtons[name].Font = selected and Enum.Font.GothamBold or Enum.Font.GothamMedium
         tabUnderline[name].Visible = selected
-        tabOutlines[name].Transparency = selected and 0.24 or 0.90
+        local outline = tabOutlines[name]
+        local desired = selected and 0.18 or 0.90
+        local previousTween = navStrokeTweens[name]
+        if previousTween then
+            pcall(function() previousTween:Cancel() end)
+            navStrokeTweens[name] = nil
+        end
+        -- Only two affected strokes receive a short on-demand transition.
+        if previousPage and previousPage ~= key
+            and (name == key or name == previousPage) then
+            local ok, tween = pcall(function()
+                return TweenService:Create(outline,
+                    TweenInfo.new(0.20, Enum.EasingStyle.Quad,
+                        Enum.EasingDirection.Out), {Transparency = desired})
+            end)
+            if ok and tween then
+                local played = pcall(function() tween:Play() end)
+                if played then navStrokeTweens[name] = tween
+                else outline.Transparency = desired end
+            else
+                outline.Transparency = desired
+            end
+        else
+            outline.Transparency = desired
+        end
     end
 end
+-- HOME intentionally remains hidden; opening via existing 124 brand mark
+-- preserves five navigation slots and every Android layout dimension.
+safeActivate(dashboardShortcut, function() showPage("HOME") end)
 for name, button in pairs(tabButtons) do
     safeActivate(button, function() showPage(name) end)
 end
