@@ -3,7 +3,7 @@ const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const code=fs.readFileSync("src/06_gui_runtime.lua","utf8");
-const overlay=code.slice(code.indexOf("-- Glow lifecycle:"),code.indexOf('local emblem = mk("Frame", {',code.indexOf("-- Glow lifecycle:")));
+const overlay=code.slice(code.indexOf("-- Glow lifecycle:"),code.indexOf('local emblem = mk("TextButton", {',code.indexOf("-- Glow lifecycle:")));
 test("Nocturne breathing glow uses bounded engine-owned looping tweens, not per-frame hooks",()=>{
  assert.match(code,/Nocturne UI 4\.2/);
  assert.match(code,/Name = "VioletAura"/);

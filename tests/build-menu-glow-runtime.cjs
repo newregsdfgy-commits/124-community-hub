@@ -2,7 +2,7 @@
 const fs=require("node:fs");
 const code=fs.readFileSync("src/06_gui_runtime.lua","utf8");
 const start=code.indexOf("-- Glow lifecycle: 4 engine-owned auto-reverse tweens");
-const end=code.indexOf('local emblem = mk("Frame", {',start);
+const end=code.indexOf('local emblem = mk("TextButton", {',start);
 if(start<0 || end<=start) throw Error("Nocturne glow controller not found");
 const fragment=code.slice(start,end);
 const pre=String.raw`
