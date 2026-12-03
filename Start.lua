@@ -30,8 +30,10 @@ local function failure(stage, reason)
     end)
     return false
 end
+print("[124 START] phase=download")
 local fetched, source = pcall(function() return game:HttpGet(url) end)
 if not fetched then return failure("NETWORK", source) end
+print("[124 START] phase=downloaded | bytes=" .. tostring(type(source) == "string" and #source or "non-text"))
 if type(source) ~= "string" or #source < 100000 then
     return failure("DOWNLOAD", "Неполный Lua: " .. tostring(type(source) == "string" and #source or type(source)))
 end
@@ -47,6 +49,7 @@ if type(loadstring) ~= "function" then
     return failure("EXECUTOR", "loadstring отсутствует")
 end
 -- Some executor implementations throw instead of returning nil on parse errors.
+print("[124 START] phase=compile")
 local compiled, chunk, compileError = pcall(loadstring, source)
 if not compiled then return failure("COMPILE", chunk) end
 if type(chunk) ~= "function" then
@@ -59,6 +62,7 @@ if type(getgenv) == "function" then
 end
 env.ARMY124_BOOT_PHASE = "launching"
 env.ARMY124_BOOT_ERROR = nil
+print("[124 START] phase=executing")
 local ok, runError = xpcall(chunk, function(err)
     local message = tostring(err)
     if type(debug) == "table" and type(debug.traceback) == "function" then

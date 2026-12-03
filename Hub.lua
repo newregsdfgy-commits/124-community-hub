@@ -5116,6 +5116,15 @@ local function applySettings(incoming, autoLoad)
         state.airAlerts = false -- Высокая нагрузка фонового мониторинга, ON только вручную.
         state.sessionDiagnostics = false -- Анализ логов только по ручному запросу.
         state.moduleCpuMonitor = false -- Тяжёлая телеметрия включается вручную.
+        -- Crash-safe cold boot: CUSTOM keeps user preferences on disk, but
+        -- repeated executor launches no longer allocate up to 64 Highlights
+        -- plus Billboard/2D boxes before the user can inspect FPS and errors.
+        -- Enable these features manually after the GUI becomes stable.
+        state.esp = false
+        state.tracers = false
+        state.espBox = false
+        state.controlRecoil = false
+        state.fullbright = false
         state.antiAfk = false
         state.antiAim = false
         state.noRecoil = false
