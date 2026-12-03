@@ -5618,6 +5618,12 @@ boosterPro.stopNavTransitions = function()
         pcall(function() tween:Cancel() end)
         navStrokeTweens[name] = nil
     end
+    -- Cancellation mid-transition must never leave the active tab half-lit.
+    for name, outline in pairs(tabOutlines) do
+        if outline.Parent then
+            outline.Transparency = name == currentPage and 0.18 or 0.90
+        end
+    end
 end
 -- Защита от ложных нажатий: палец сдвигает страницу, а не переключатель.
 local scrollFrames = {navSlots}
