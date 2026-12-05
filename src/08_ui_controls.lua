@@ -63,8 +63,8 @@ local function addToggle(page, title, description, key, onChanged)
         Color = ColorSequence.new(P.accent,
             P.accent)}, activeAccent)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
-            Color3.fromRGB(26, 26, 30))}, row)
+        Color = ColorSequence.new(Color3.fromRGB(42, 43, 50),
+            Color3.fromRGB(37, 38, 45))}, row)
     mk("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -75, 0, 21),
@@ -305,8 +305,8 @@ local function addButton(page, text, description, handler)
         Size = UDim2.fromOffset(2, 23), Active = false,
     }, button)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
-            Color3.fromRGB(26, 26, 30))}, button)
+        Color = ColorSequence.new(Color3.fromRGB(42, 43, 50),
+            Color3.fromRGB(37, 38, 45))}, button)
     mk("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(14, 5), Size = UDim2.new(1, -48, 0, 20),
@@ -344,8 +344,8 @@ local function addSlider(page, title, description, key, minValue, maxValue, step
     round(container, UI_TOKENS.radius.card)
     mk("UIStroke", {Color = P.border, Transparency = 0.56, Thickness = 1}, container)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
-            Color3.fromRGB(26, 26, 30))}, container)
+        Color = ColorSequence.new(Color3.fromRGB(42, 43, 50),
+            Color3.fromRGB(37, 38, 45))}, container)
     mk("TextLabel", {
         BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 7),
         Size = UDim2.new(1, -111, 0, 20), Text = title,
@@ -451,8 +451,8 @@ local function addAimModeSelector(page)
     round(container, 10)
     mk("UIStroke", {Color = P.border, Transparency = 0.48, Thickness = 1}, container)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
-            Color3.fromRGB(26, 26, 30))}, container)
+        Color = ColorSequence.new(Color3.fromRGB(42, 43, 50),
+            Color3.fromRGB(37, 38, 45))}, container)
     mk("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(10, 5), Size = UDim2.new(1, -20, 0, 16),
@@ -490,7 +490,7 @@ local function addAimModeSelector(page)
             Name = "Aim_" .. mode.value,
             Size = UDim2.new(1/3, -4, 1, 0),
             Position = UDim2.new((index - 1)/3, 2, 0, 0),
-            BorderSizePixel = 0, BackgroundColor3 = Color3.fromRGB(35, 35, 40),
+            BorderSizePixel = 0, BackgroundColor3 = Color3.fromRGB(45, 46, 54),
             Text = mode.text, Font = Enum.Font.GothamBold, TextSize = 10,
             TextColor3 = P.dim, AutoButtonColor = false,
         }, bar)
@@ -540,7 +540,7 @@ local function addAimKeybind(page)
     keybindButton = mk("TextButton", {
         Name = "AssignAimKey", Position = UDim2.fromOffset(10, 43),
         Size = UDim2.new(1, -83, 0, 27),
-        BackgroundColor3 = Color3.fromRGB(35, 35, 40),
+        BackgroundColor3 = Color3.fromRGB(45, 46, 54),
         TextColor3 = P.accent, Font = Enum.Font.GothamBold,
         TextSize = 11, AutoButtonColor = true, Text = "",
     }, container)
@@ -591,8 +591,8 @@ local function addChoice(page, label, choices, key, callback)
     round(row, UI_TOKENS.radius.card)
     mk("UIStroke", {Color = P.border, Transparency = 0.56, Thickness = 1}, row)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
-            Color3.fromRGB(26, 26, 30))}, row)
+        Color = ColorSequence.new(Color3.fromRGB(42, 43, 50),
+            Color3.fromRGB(37, 38, 45))}, row)
     mk("TextLabel", {Text = label, BackgroundTransparency = 1, Font = Enum.Font.GothamMedium,
         TextSize = 12, TextColor3 = P.text,
         Position = UDim2.fromOffset(13, 7), Size = UDim2.new(1, -26, 0, 20),
@@ -759,35 +759,53 @@ end)
 do
     local aimDock = mk("Frame", {
         Name = "AimPinnedControlDock", BackgroundColor3 = P.panel,
-        BackgroundTransparency = 0.08, BorderSizePixel = 0,
+        BackgroundTransparency = 1, BorderSizePixel = 0,
         Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 50),
         ZIndex = 30, Active = false,
     }, pages.AIM)
     round(aimDock, 7)
-    mk("UIStroke", {Color = P.border, Transparency = 0.45, Thickness = 1}, aimDock)
-    local directButton = mk("TextButton", {
-        Name = "AimPinnedSwitch", Position = UDim2.fromOffset(5, 5),
-        Size = UDim2.new(1, -10, 0, 39),
-        BackgroundColor3 = P.tile, BorderSizePixel = 0,
-        AutoButtonColor = true, Active = true, Selectable = true,
-        Text = "", TextColor3 = P.text, TextSize = 13,
-        Font = Enum.Font.GothamBold, ZIndex = 31,
+    mk("UIStroke", {Color = P.border, Transparency = 1, Thickness = 1}, aimDock)
+    -- Compact right-aligned native button; the preceding full-width purple
+    -- banner overwhelmed the content and wasted the whole first row.
+    mk("TextLabel", {
+        Name = "AimDockCaption", BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(12, 12),
+        Size = UDim2.new(1, -202, 0, 24),
+        Text = "БЫСТРОЕ УПРАВЛЕНИЕ", TextSize = 10,
+        Font = Enum.Font.GothamMedium, TextColor3 = P.dim,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd, Active = false,
+        ZIndex = 31,
     }, aimDock)
-    round(directButton, 9)
+    local directButton = mk("TextButton", {
+        Name = "AimPinnedSwitch", Position = UDim2.new(1, -179, 0, 8),
+        Size = UDim2.fromOffset(169, 34),
+        BackgroundColor3 = P.navIdle, BorderSizePixel = 0,
+        AutoButtonColor = false, Active = true, Selectable = true,
+        Text = "", TextColor3 = P.text, TextSize = 12,
+        Font = Enum.Font.GothamSemibold, ZIndex = 31,
+    }, aimDock)
+    round(directButton, 8)
     local directOutline = mk("UIStroke", {
-        Color = P.accent, Transparency = 0.74, Thickness = 1,
+        Color = P.border, Transparency = 0.36, Thickness = 1,
     }, directButton)
+    local stateDot = mk("Frame", {
+        Name = "AimModeIndicator", BackgroundColor3 = P.muted,
+        Position = UDim2.fromOffset(14, 14), Size = UDim2.fromOffset(6, 6),
+        BorderSizePixel = 0, ZIndex = 32, Active = false,
+    }, directButton)
+    round(stateDot, 3)
     local counter = {presses = 0, released = 0, activated = 0,
         rejected = 0, source = "ready", error = ""}
     boosterPro.pinnedAimClickDebug = counter
     local function repaintPinned()
         local enabled = state.aimbot == true
-        directButton.Text = enabled
-            and "AIM ON  •  ВЫКЛЮЧИТЬ"
-            or "AIM OFF  •  ВКЛЮЧИТЬ"
-        directButton.BackgroundColor3 = enabled and Color3.fromRGB(82, 55, 129)
-            or Color3.fromRGB(44, 39, 63)
-        directOutline.Transparency = enabled and 0.22 or 0.74
+        directButton.Text = enabled and "AIM ON" or "AIM OFF"
+        directButton.BackgroundColor3 = enabled and P.navSelected or P.navIdle
+        directButton.TextColor3 = enabled and P.text or P.dim
+        directOutline.Color = enabled and P.accent or P.border
+        directOutline.Transparency = enabled and 0.25 or 0.55
+        stateDot.BackgroundColor3 = enabled and P.accent or P.muted
     end
     local previousAimUpdate = refreshToggles.aimbot
     refreshToggles.aimbot = function(...)
