@@ -5844,13 +5844,17 @@ local function bindHoverStroke(control, stroke, resting, focused)
     connect(control.MouseEnter, function() animate(focused) end)
     connect(control.MouseLeave, function() animate(resting) end)
 end
-boosterPro.stopUIHover = function()
-    for _, entry in ipairs(uiHoverEntries) do
-        if entry.tween then
-            pcall(function() entry.tween:Cancel() end)
-            entry.tween = nil
+-- Partial UI mocks do not necessarily expose the full controller.
+-- Actual bootstrap has boosterPro; avoid indexing it in isolated input paths.
+if boosterPro then
+    boosterPro.stopUIHover = function()
+        for _, entry in ipairs(uiHoverEntries) do
+            if entry.tween then
+                pcall(function() entry.tween:Cancel() end)
+                entry.tween = nil
+            end
+            if entry.stroke.Parent then entry.stroke.Transparency = entry.idle end
         end
-        if entry.stroke.Parent then entry.stroke.Transparency = entry.idle end
     end
 end
 
