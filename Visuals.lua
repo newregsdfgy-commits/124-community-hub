@@ -5356,7 +5356,7 @@ local panel = mk("Frame", {
 round(panel, UI_TOKENS.radius.panel)
 mk("UIStroke", {Color = UI_TOKENS.colors.innerBorder,
     Transparency = 0.42, Thickness = 1}, panel)
--- Thin internal bevel gives depth without adding BlurEffect or extra lighting passes.
+-- Thin internal bevel gives depth without costly post-processing passes.
 mk("Frame", {Name = "NocturneBevel", Position = UDim2.fromOffset(18, 1),
     Size = UDim2.new(1, -36, 0, 1), BackgroundColor3 = UI_TOKENS.colors.ice,
     BackgroundTransparency = 0.76, BorderSizePixel = 0, Active = false,
