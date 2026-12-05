@@ -16,7 +16,7 @@ test("mirrors, launch version, previous functions retained", () => {
     assert.match(hub, /Version = "1\.6\.2"/);
     assert.match(launcher, /v1\.6\.2-esp-aim-stability-test\/Visuals\.lua/);
     for (const expected of ["local function aimFrame(dt)", "local function refreshESP()",
-        "function boosterPro.restoreGraphicsSliced(", "NOCTURNE  /  v",
+        "function boosterPro.restoreGraphicsSliced(", "124 VISUALS  /  v",
         "local function shutdownRecoilControl()", "local function recoilFrame(dt)",
         "local ACCESS_KEY = \"124HUB\""]) {
         assert.ok(hub.includes(expected), expected);
