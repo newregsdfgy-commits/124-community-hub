@@ -6828,7 +6828,7 @@ local function addToggle(page, title, description, key, onChanged)
         AutoButtonColor = false, Text = "",
     }, columnFor(page))
     registerWidget(page, row)
-    round(row, UI_TOKENS.radius.control)
+    round(row, 12)
     local rowBorder = mk("UIStroke", {Color = P.border, Transparency = 0.57, Thickness = 1}, row)
     local activeAccent = mk("Frame", {
         Name = "ToggleActiveRail", BackgroundColor3 = P.accent,
@@ -6866,7 +6866,7 @@ local function addToggle(page, title, description, key, onChanged)
     round(pill, 11)
     local pillBorder = mk("UIStroke", {Color = P.border, Transparency = 0.62, Thickness = 1}, pill)
     -- Low-cost highlight: a static stroke, not a second animated overlay.
-    local switchHalo = mk("UIStroke", {Color = UI_TOKENS.colors.ice,
+    local switchHalo = mk("UIStroke", {Color = Color3.fromRGB(117, 216, 224),
         Transparency = 0.95, Thickness = 2}, pill)
     local knob = mk("Frame", {
         Name = "Knob", Position = UDim2.fromOffset(2, 2),
@@ -6887,7 +6887,7 @@ local function addToggle(page, title, description, key, onChanged)
         if knobTween then pcall(function() knobTween:Cancel() end); knobTween = nil end
         if animate == true then
             local okTween, tween = pcall(function()
-                return TweenService:Create(knob, TweenInfo.new(UI_TOKENS.motion.toggle,
+                return TweenService:Create(knob, TweenInfo.new(0.14,
                     Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
                     {Position = targetPosition})
             end)
@@ -7071,10 +7071,12 @@ local function addButton(page, text, description, handler)
         Text = "", AutoButtonColor = true, BorderSizePixel = 0,
     }, columnFor(page))
     registerWidget(page, button)
-    round(button, UI_TOKENS.radius.action)
+    round(button, 12)
     local buttonBorder = mk("UIStroke", {Color = P.border,
         Transparency = 0.56, Thickness = 1}, button)
-    bindHoverStroke(button, buttonBorder, 0.56, 0.25)
+    if type(bindHoverStroke) == "function" then
+        bindHoverStroke(button, buttonBorder, 0.56, 0.25)
+    end
     mk("Frame", {
         Name = "ActionAccent", BackgroundColor3 = P.accent, BorderSizePixel = 0,
         BackgroundTransparency = 0.15, Position = UDim2.fromOffset(5, 18),
@@ -7117,7 +7119,7 @@ local function addSlider(page, title, description, key, minValue, maxValue, step
         BackgroundColor3 = P.tile, BorderSizePixel = 0,
     }, columnFor(page))
     registerWidget(page, container)
-    round(container, UI_TOKENS.radius.card)
+    round(container, 12)
     mk("UIStroke", {Color = P.border, Transparency = 0.56, Thickness = 1}, container)
     mk("UIGradient", {Rotation = 0,
         Color = ColorSequence.new(Color3.fromRGB(44, 37, 64),
