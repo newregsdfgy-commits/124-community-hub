@@ -6442,6 +6442,17 @@ local function applyResponsiveLayout()
     end
 end
 
+-- Fixed page metadata belongs to the UI lifetime, not every tab press.
+-- Avoid two transient dictionary allocations on each navigation event.
+local pageTitles = {HOME = "Dashboard", ESP = "Visuals", AIM = "Aim",
+    PLAYER = "Player", MISC = "Misc", MEMORY = "Memory"}
+local pageDescriptions = {HOME = "Live game performance and optimization overview",
+    ESP = "Player overlays and visibility controls",
+    AIM = "Targeting, weapon filters and FOV",
+    PLAYER = "Local aura, glow, weather and environment",
+    MISC = "Movement and character tools",
+    MEMORY = "Client graphics, monitoring and performance"}
+
 local function showPage(key)
     if not pages[key] then return end
     local previousPage = currentPage
@@ -6451,16 +6462,8 @@ local function showPage(key)
         repaintAimKeybind()
     end
     currentPage = key
-    local titles = {HOME = "Dashboard", ESP = "Visuals", AIM = "Aim",
-        PLAYER = "Player", MISC = "Misc", MEMORY = "Memory"}
-    local descriptions = {HOME = "Live game performance and optimization overview",
-        ESP = "Player overlays and visibility controls",
-        AIM = "Targeting, weapon filters and FOV",
-        PLAYER = "Local aura, glow, weather and environment",
-        MISC = "Movement and character tools",
-        MEMORY = "Client graphics, monitoring and performance"}
-    pageHeader.Text = titles[key] or key
-    pageSubHeader.Text = descriptions[key] or ""
+    pageHeader.Text = pageTitles[key] or key
+    pageSubHeader.Text = pageDescriptions[key] or ""
     for name, page in pairs(pages) do
         local selected = name == key
         page.Visible = selected
