@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the actual Nocturne 5.0 windowMetrics in official Luau CLI.
+"""Exercise the actual Nocturne 5.1 windowMetrics in official Luau CLI.
 
 No screenshot or real Roblox GPU/Android interaction is claimed here.
 """
@@ -12,9 +12,9 @@ begin = source.index("local function isReferenceLandscape(view)")
 end = source.index("local winWidth, winHeight, _, initialScale = windowMetrics(viewport)", begin)
 assert 0 < begin < end
 block = source[begin:end]
-assert "local marginX = mobile and 12 or 28" in block
-assert "local marginY = mobile and 12 or 24" in block
-assert "local width = math.min(850" in block
+assert "local marginX = mobile and 14 or 38" in block
+assert "local marginY = mobile and 14 or 30" in block
+assert "local width = math.min(820" in block
 
 preamble = r'''
 local UserInputService = {TouchEnabled=false}
@@ -29,8 +29,8 @@ local function check(x,y,touch,expectedWide,expectedSplit)
     assert(wide==expectedWide, "wide mismatch "..x.."x"..y)
     assert(scale==1, "touch targets must retain native scale")
     assert(width<=x and height<=y, "offscreen frame")
-    assert((x-width)/2 >= (touch and 12 or 28) or x<200)
-    assert((y-height)/2 >= (touch and 12 or 24) or y<200)
+    assert((x-width)/2 >= (touch and 14 or 38) or x<200)
+    assert((y-height)/2 >= (touch and 14 or 30) or y<200)
     local available=width-13-13
     assert(available>=160,"content unusable")
     local split=wide and available>=710
@@ -43,10 +43,10 @@ local function check(x,y,touch,expectedWide,expectedSplit)
 end
 
 local w,h=check(1237,683,false,true,true)
-assert(w==850 and h==545)
+assert(w==820 and h==545)
 check(950,600,false,true,true)
 check(900,580,false,true,true)
-check(800,600,false,true,true)
+check(800,600,false,false,false)
 check(770,520,false,false,false)
 check(490,340,false,false,false)
 check(960,540,true,true,true)
@@ -55,7 +55,7 @@ check(873,393,true,false,false)
 check(640,360,true,false,false)
 check(390,844,true,false,false)
 check(280,500,true,false,false)
-print("PASS: actual Nocturne 5.0 windowMetrics 12 viewport cases, margins, split and nav width")
+print("PASS: actual Nocturne 5.1 windowMetrics 12 viewport cases, margins, split and nav width")
 '''
 out=Path(gettempdir())/"Army124-UI142.luau"
 out.write_text(preamble+"\n"+block+"\n"+checks,encoding="utf-8")
