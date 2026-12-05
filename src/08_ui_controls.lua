@@ -6,7 +6,7 @@ local function addSection(page, title, subtitle)
         or title == "MOVEMENT" or title == "UTILITY"
     local container = mk("Frame", {
         Name = title .. "Heading", BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, hero and 68 or 54),
+        Size = UDim2.new(1, 0, 0, hero and 48 or 42),
     }, columnFor(page))
     registerWidget(page, container)
     mk("Frame", {
@@ -18,23 +18,23 @@ local function addSection(page, title, subtitle)
     -- Every heading uses a vertical rule with reserved text padding.
     -- The old 19px *horizontal* rule literally ran across "ADVANCED".
     local sectionBar = mk("Frame", {Name = "SectionAccent", BackgroundColor3 = P.accent,
-        BorderSizePixel = 0, Position = UDim2.fromOffset(4, hero and 11 or 7),
-        Size = UDim2.fromOffset(hero and 4 or 3, hero and 23 or 19)}, container)
+        BorderSizePixel = 0, Position = UDim2.fromOffset(4, hero and 8 or 7),
+        Size = UDim2.fromOffset(3, hero and 17 or 15)}, container)
     round(sectionBar, 2)
     mk("UIGradient", {Rotation = 90,
         Color = ColorSequence.new(Color3.fromRGB(117, 216, 224),
             P.accent)}, sectionBar)
     mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(18, hero and 5 or 3),
-        Size = UDim2.new(1, -28, 0, hero and 29 or 21),
-        Text = title, Font = Enum.Font.GothamBold, TextSize = hero and 17 or 13,
+        Position = UDim2.fromOffset(16, 3),
+        Size = UDim2.new(1, -28, 0, 21),
+        Text = title, Font = Enum.Font.GothamSemibold, TextSize = hero and 13 or 12,
         TextColor3 = P.text, TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, container)
     mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(18, hero and 40 or 29),
+        Position = UDim2.fromOffset(16, 23),
         Size = UDim2.new(1, -28, 0, 15),
         Text = subtitle, Font = Enum.Font.Gotham,
         TextSize = 10, TextColor3 = P.dim,
@@ -45,17 +45,17 @@ end
 
 local function addToggle(page, title, description, key, onChanged)
     local row = mk("TextButton", {
-        Name = key, Size = UDim2.new(1, 0, 0, 62),
+        Name = key, Size = UDim2.new(1, 0, 0, 52),
         BackgroundColor3 = P.tile, BorderSizePixel = 0,
         AutoButtonColor = false, Text = "",
     }, columnFor(page))
     registerWidget(page, row)
-    round(row, 12)
+    round(row, UI_TOKENS.radius.card)
     local rowBorder = mk("UIStroke", {Color = P.border, Transparency = 0.57, Thickness = 1}, row)
     local activeAccent = mk("Frame", {
         Name = "ToggleActiveRail", BackgroundColor3 = P.accent,
         BackgroundTransparency = 0.12, BorderSizePixel = 0,
-        Position = UDim2.fromOffset(4, 12), Size = UDim2.fromOffset(3, 38),
+        Position = UDim2.fromOffset(3, 12), Size = UDim2.fromOffset(2, 28),
         Visible = false, Active = false,
     }, row)
     round(activeAccent, 2)
@@ -63,18 +63,18 @@ local function addToggle(page, title, description, key, onChanged)
         Color = ColorSequence.new(Color3.fromRGB(117, 216, 224),
             P.accent)}, activeAccent)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(48, 39, 69),
-            Color3.fromRGB(28, 27, 47))}, row)
+        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
+            Color3.fromRGB(26, 26, 30))}, row)
     mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(16, 9), Size = UDim2.new(1, -79, 0, 22),
-        Text = title, TextSize = 13, Font = Enum.Font.GothamBold,
+        Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -75, 0, 21),
+        Text = title, TextSize = 12, Font = Enum.Font.GothamMedium,
         TextColor3 = P.text, TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, row)
     mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(16, 35), Size = UDim2.new(1, -79, 0, 17),
+        Position = UDim2.fromOffset(14, 28), Size = UDim2.new(1, -75, 0, 16),
         Text = description, TextSize = 10, Font = Enum.Font.Gotham,
         TextColor3 = P.dim, TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
@@ -289,11 +289,11 @@ end
 local function addButton(page, text, description, handler)
     local button = mk("TextButton", {
         BackgroundColor3 = P.tile,
-        Size = UDim2.new(1, 0, 0, 61),
+        Size = UDim2.new(1, 0, 0, 49),
         Text = "", AutoButtonColor = true, BorderSizePixel = 0,
     }, columnFor(page))
     registerWidget(page, button)
-    round(button, 12)
+    round(button, UI_TOKENS.radius.action)
     local buttonBorder = mk("UIStroke", {Color = P.border,
         Transparency = 0.56, Thickness = 1}, button)
     if type(bindHoverStroke) == "function" then
@@ -301,22 +301,22 @@ local function addButton(page, text, description, handler)
     end
     mk("Frame", {
         Name = "ActionAccent", BackgroundColor3 = P.accent, BorderSizePixel = 0,
-        BackgroundTransparency = 0.15, Position = UDim2.fromOffset(5, 18),
-        Size = UDim2.fromOffset(3, 25), Active = false,
+        BackgroundTransparency = 0.15, Position = UDim2.fromOffset(4, 13),
+        Size = UDim2.fromOffset(2, 23), Active = false,
     }, button)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(50, 39, 70),
-            Color3.fromRGB(28, 26, 46))}, button)
+        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
+            Color3.fromRGB(26, 26, 30))}, button)
     mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(17, 9), Size = UDim2.new(1, -51, 0, 22),
-        Text = text, Font = Enum.Font.GothamBold, TextSize = 13,
+        Position = UDim2.fromOffset(14, 5), Size = UDim2.new(1, -48, 0, 20),
+        Text = text, Font = Enum.Font.GothamMedium, TextSize = 12,
         TextColor3 = P.text, TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, button)
     mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(17, 36), Size = UDim2.new(1, -51, 0, 16),
+        Position = UDim2.fromOffset(14, 27), Size = UDim2.new(1, -48, 0, 15),
         Text = description, Font = Enum.Font.Gotham, TextSize = 10,
         TextColor3 = P.dim, TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
@@ -337,44 +337,44 @@ end
 -- Общий drag-handler работает и с мышью, и с touch; нет RenderStepped у слайдеров.
 local function addSlider(page, title, description, key, minValue, maxValue, step, formatter, onChanged)
     local container = mk("Frame", {
-        Name = key .. "Slider", Size = UDim2.new(1, 0, 0, 92),
+        Name = key .. "Slider", Size = UDim2.new(1, 0, 0, 78),
         BackgroundColor3 = P.tile, BorderSizePixel = 0,
     }, columnFor(page))
     registerWidget(page, container)
-    round(container, 12)
+    round(container, UI_TOKENS.radius.card)
     mk("UIStroke", {Color = P.border, Transparency = 0.56, Thickness = 1}, container)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(44, 37, 64),
-            Color3.fromRGB(28, 27, 46))}, container)
+        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
+            Color3.fromRGB(26, 26, 30))}, container)
     mk("TextLabel", {
-        BackgroundTransparency = 1, Position = UDim2.fromOffset(15, 10),
-        Size = UDim2.new(1, -115, 0, 20), Text = title,
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 7),
+        Size = UDim2.new(1, -111, 0, 20), Text = title,
         TextColor3 = P.text,
-        Font = Enum.Font.GothamBold, TextSize = 13,
+        Font = Enum.Font.GothamMedium, TextSize = 12,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, container)
     local valueLabel = mk("TextLabel", {
-        BackgroundTransparency = 1, Position = UDim2.new(1, -112, 0, 10),
-        Size = UDim2.fromOffset(98, 20),
+        BackgroundTransparency = 1, Position = UDim2.new(1, -107, 0, 7),
+        Size = UDim2.fromOffset(93, 20),
         TextColor3 = P.accent, Font = Enum.Font.Code,
         TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right,
     }, container)
     mk("TextLabel", {
-        BackgroundTransparency = 1, Position = UDim2.fromOffset(15, 35),
-        Size = UDim2.new(1, -30, 0, 16), Text = description,
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 29),
+        Size = UDim2.new(1, -28, 0, 16), Text = description,
         TextColor3 = P.dim, Font = Enum.Font.Gotham,
         TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
     }, container)
     local touchArea = mk("TextButton", {
         Name = "DragArea", BackgroundTransparency = 1, Text = "",
         AutoButtonColor = false,
-        Position = UDim2.fromOffset(10, 52), Size = UDim2.new(1, -20, 0, 32),
+        Position = UDim2.fromOffset(10, 45), Size = UDim2.new(1, -20, 0, 29),
     }, container)
     local track = mk("Frame", {
         Name = "Track", BorderSizePixel = 0,
-        BackgroundColor3 = Color3.fromRGB(66, 60, 90),
-        Position = UDim2.new(0, 6, 0.5, -3),
-        Size = UDim2.new(1, -12, 0, 6),
+        BackgroundColor3 = Color3.fromRGB(64, 64, 71),
+        Position = UDim2.new(0, 6, 0.5, -2),
+        Size = UDim2.new(1, -12, 0, 4),
     }, touchArea)
     round(track, 3)
     local fill = mk("Frame", {
@@ -383,12 +383,12 @@ local function addSlider(page, title, description, key, minValue, maxValue, step
     }, track)
     round(fill, 3)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(111, 209, 224),
-            P.accent)}, fill)
+        Color = ColorSequence.new(P.accent,
+            Color3.fromRGB(120, 83, 169))}, fill)
     local thumb = mk("Frame", {
         Name = "Thumb", AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(16, 16),
-        BackgroundColor3 = Color3.fromRGB(248, 243, 255), BorderSizePixel = 0,
+        Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(12, 12),
+        BackgroundColor3 = P.text, BorderSizePixel = 0,
     }, track)
     round(thumb, 8)
     mk("UIStroke", {Color = P.accent, Transparency = 0.25, Thickness = 1}, thumb)
@@ -588,7 +588,7 @@ local function addChoice(page, label, choices, key, callback)
     local row = mk("Frame", {Name = key .. "Choices", Size = UDim2.new(1, 0, 0, 72),
         BackgroundColor3 = P.tile, BorderSizePixel = 0}, columnFor(page))
     registerWidget(page, row)
-    round(row, 12)
+    round(row, UI_TOKENS.radius.card)
     mk("UIStroke", {Color = P.border, Transparency = 0.56, Thickness = 1}, row)
     mk("UIGradient", {Rotation = 0,
         Color = ColorSequence.new(Color3.fromRGB(44, 36, 62),
