@@ -16,7 +16,7 @@ for _,name in ipairs({"HOME","ESP","AIM","PLAYER","MISC","MEMORY"}) do
     tabOutlines[name]={Transparency=0.90}
 end
 local P={navSelected="selected",navIdle="idle",text="text",dim="dim"}
-local Enum={Font={GothamBold="bold",GothamMedium="medium"},
+local Enum={Font={GothamBold="bold",GothamSemibold="semibold",GothamMedium="medium"},
     EasingStyle={Quad="quad"},EasingDirection={Out="out"}}
 local UI_TOKENS={motion={tab=0.2}}
 local TweenInfo={new=function(a,b,c) return {a,b,c} end}
@@ -45,7 +45,7 @@ local function selected(key)
         assert(p.Visible == (name==key),"wrong page visibility: "..name)
         assert(tabUnderline[name].Visible == (name==key))
         assert(tabButtons[name].BackgroundColor3 == (name==key and "selected" or "idle"))
-        assert(tabButtons[name].Font == (name==key and "bold" or "medium"))
+        assert(tabButtons[name].Font == (name==key and "semibold" or "medium"))
     end
 end
 showPage("ESP")
