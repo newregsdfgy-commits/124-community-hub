@@ -11,7 +11,7 @@ local failCreate, failPlay = false, false
 local alive = true
 local state = {performanceMode="AUTO",performanceGuard=false}
 local perfCounters = {guard={level=0}}
-local UI_TOKENS = {glow={outerIdle=0.88,innerIdle=0.71,outerActive=0.64,innerActive=0.39}}
+local UI_TOKENS = {glow={enabled=false,outerIdle=0.88,innerIdle=0.71,outerActive=0.64,innerActive=0.39}}
 local Enum = {EasingStyle={Sine="Sine"},EasingDirection={InOut="InOut"}}
 local TweenInfo = {new=function(duration,style,direction,repeats,reverses)
     assert(repeats == -1 and reverses == true,"looping tween must be engine-owned")
@@ -44,7 +44,10 @@ local handlers = {}
 local function connect(sig, handler) handlers[sig] = handler end
 `;
 const checks=String.raw`
-assert(glowActive and calls.created==4 and calls.played==4,"visible menu must start four breathing tweens")
+assert(not glowActive and calls.created==0,"minimal skin must avoid perpetual visual tweens by default")
+UI_TOKENS.glow.enabled = true -- exercise optional effect lifecycle and failure recovery
+syncGlowAnimation()
+assert(glowActive and calls.created==4 and calls.played==4,"opt-in glow must start exactly four bounded tweens")
 syncGlowAnimation()
 assert(calls.created==4,"repeated visible state must not create duplicates")
 assert(auraOuterStroke.Transparency==0.64 and auraInnerStroke.Transparency==0.39)
