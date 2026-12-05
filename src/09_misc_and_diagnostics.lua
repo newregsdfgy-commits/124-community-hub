@@ -269,7 +269,7 @@ applyResponsiveLayout()
 local status = mk("TextLabel", {
     Name = "Footer", Position = UDim2.new(0, wideLayout and 207 or 101, 1, -29),
     Size = UDim2.new(1, wideLayout and -220 or -110, 0, 22),
-    BackgroundTransparency = 0.10, BackgroundColor3 = Color3.fromRGB(29, 27, 44),
+    BackgroundTransparency = 0.04, BackgroundColor3 = P.navIdle,
     BorderSizePixel = 0, ZIndex = 4,
     Text = "●  124 VISUALS  /  READY",
     TextSize = 10, Font = Enum.Font.Code,
@@ -283,6 +283,9 @@ mk("UIPadding", {PaddingLeft = UDim.new(0, 10),
 mk("UIStroke", {Color = P.border, Transparency = 0.76, Thickness = 1}, status)
 statusMessage = status
 boosterPro.uiFooter = status
+-- Footer is created after the first responsive pass; immediately move it
+-- above the persistent bottom navigation, including on initial Android load.
+applyResponsiveLayout()
 -- Animate actual footer text changes, not a timed notification worker.
 -- Text changes can arrive rapidly; only the latest transition remains active.
 local footerMotion = nil
