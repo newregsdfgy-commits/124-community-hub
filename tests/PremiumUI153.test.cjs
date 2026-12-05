@@ -9,9 +9,9 @@ const footer=fs.readFileSync("src/09_misc_and_diagnostics.lua","utf8");
 const aim=fs.readFileSync("src/04_lighting_and_booster.lua","utf8");
 
 test("Zenin-reference premium palette is centralized and Nocturne remains branded",()=>{
- assert.match(gui,/Nocturne UI 5\.0/);
- assert.match(gui,/background = Color3\.fromRGB\(17, 17, 19\)/);
- assert.match(gui,/accent = Color3\.fromRGB\(157, 108, 225\)/);
+ assert.match(gui,/Nocturne UI 5\.1/);
+ assert.match(gui,/background = Color3\.fromRGB\(25, 26, 31\)/);
+ assert.match(gui,/accent = Color3\.fromRGB\(165, 121, 228\)/);
  assert.match(gui,/positive = Color3\.fromRGB\(118, 188, 150\)/);
  assert.match(gui,/Name = "BrandMark", Visible = true/);
  assert.match(gui,/Name = "NocturneSignature"/);
@@ -48,6 +48,15 @@ test("existing touch targets, text hierarchy and toggles are still usable",()=>{
  assert.match(ui,/Size = UDim2\.new\(1, -20, 0, 29\)/);
  assert.match(footer,/Name = "Footer"/);
  assert.match(footer,/boosterPro\.uiFooter = status\s+-- Footer is created after/);
+});
+test("screenshot QA: no full-width purple AIM button, clear bottom labels and muted scrollbar",()=>{
+ assert.match(ui,/Name = "AimPinnedSwitch", Position = UDim2\.new\(1, -179, 0, 8\)/);
+ assert.match(ui,/Size = UDim2\.fromOffset\(169, 34\)/);
+ assert.match(ui,/directButton\.Text = enabled and "AIM ON" or "AIM OFF"/);
+ assert.match(ui,/Name = "AimDockCaption"/);
+ assert.match(gui,/Name = "TabLabel"/);
+ assert.match(gui,/ScrollBarThickness = 2, ScrollBarImageColor3 = P\.border/);
+ assert.match(footer,/BackgroundTransparency = 1, BackgroundColor3 = P\.navIdle/);
 });
 test("five original pages, pinned AIM GUI and cleanup remain",()=>{
  for(const key of ["ESP","AIM","PLAYER","MISC","MEMORY"]){
