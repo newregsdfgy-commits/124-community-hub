@@ -14,7 +14,7 @@ local movement={
     pendingSpeeds=setmetatable({}, {__mode="k"}),
     pendingAutoRotates=setmetatable({}, {__mode="k"}),
     collisionOriginals=setmetatable({}, {__mode="k"}),
-    noclipAdded=nil,noclipCharacter=nil,nextNoclipAt=0,
+    noclipAdded=nil,noclipCharacter=nil,nextNoclipAt=0,noclipScanRevision=0,
     flyHumanoid=nil,flyRoot=nil,originalAutoRotate=nil,
     velocity=nil,orientation=nil,attachment=nil,
 }
