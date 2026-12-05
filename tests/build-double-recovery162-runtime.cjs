@@ -22,6 +22,7 @@ do
         speedEnabled=true,noclip=false,fullbright=false,booster=false,
         boosterMode="BALANCED",hud=false,activeHud=false,aimbot=false}
     local savedLighting=nil
+    local env={}
     local boosterPro={
         terrainRestoreRetryAt=math.huge,
         retryPendingGraphics=function() restoreCalls=restoreCalls+1 end,
