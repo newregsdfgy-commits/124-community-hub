@@ -3,7 +3,8 @@ const fs=require("node:fs");
 const code=fs.readFileSync("src/06_gui_runtime.lua","utf8");
 const navStart=code.indexOf("boosterPro.stopNavTransitions = function()");
 const navEnd=code.indexOf("\nend",navStart)+4;
-const showStart=code.indexOf("local function showPage(key)");
+// Include the one-time page metadata now owned by the UI scope.
+const showStart=code.indexOf('local pageTitles = {HOME = "Dashboard"');
 const showEnd=code.indexOf("boosterPro.dashboard.openSettings",showStart);
 if(navStart<0||navEnd<=navStart||showStart<0||showEnd<=showStart) throw Error("Nocturne nav implementation missing");
 const navigation=code.slice(navStart,navEnd)+"\n"+code.slice(showStart,showEnd);
