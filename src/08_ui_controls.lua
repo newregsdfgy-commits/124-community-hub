@@ -1035,7 +1035,7 @@ local movement = {
     character = nil, originalSpeed = nil, speedHumanoid = nil,
     originalAutoRotate = nil, flyHumanoid = nil, flyRoot = nil,
     attachment = nil, velocity = nil, orientation = nil,
-    noclipCharacter = nil, noclipAdded = nil,
+    noclipCharacter = nil, noclipAdded = nil, noclipScanRevision = 0,
     collisionOriginals = setmetatable({}, {__mode = "k"}),
     pendingSpeeds = setmetatable({}, {__mode = "k"}),
     pendingAutoRotates = setmetatable({}, {__mode = "k"}),
@@ -1089,6 +1089,8 @@ function movement.retrySpeeds()
 end
 
 function movement.restoreCollision()
+    -- Старые сканирования отменяются при OFF, смене персонажа или выгрузке.
+    movement.noclipScanRevision = movement.noclipScanRevision + 1
     if movement.noclipAdded then
         pcall(function() movement.noclipAdded:Disconnect() end)
         movement.noclipAdded = nil
@@ -1157,12 +1159,54 @@ end
 function movement.startNoclip(character)
     movement.restoreCollision()
     movement.noclipCharacter = character
-    for _, obj in ipairs(character:GetDescendants()) do movement.recordPart(obj) end
+    local revision = movement.noclipScanRevision
+    -- Сначала подписываемся на новые детали, чтобы не потерять подгрузку.
     movement.noclipAdded = character.DescendantAdded:Connect(function(obj)
-        if alive and state.noclip and movement.noclipCharacter == character then
+        if alive and state.noclip and movement.noclipCharacter == character
+            and revision == movement.noclipScanRevision then
             movement.recordPart(obj)
         end
     end)
+    -- Синхронный GetDescendants() внутри PreSimulation может задержать кадр.
+    -- Обходим дерево частями с проверкой поколения после каждого ожидания.
+    local pending = {character}
+    local function scanSlice()
+        local started, visited = os.clock(), 0
+        while #pending > 0 do
+            if not alive or not state.noclip
+                or movement.noclipCharacter ~= character
+                or revision ~= movement.noclipScanRevision then
+                return false
+            end
+            local obj = pending[#pending]
+            pending[#pending] = nil
+            if obj and obj.Parent then
+                if obj:IsA("BasePart") then movement.recordPart(obj) end
+                local children = obj:GetChildren()
+                for i = 1, #children do
+                    pending[#pending + 1] = children[i]
+                end
+            end
+            visited = visited + 1
+            if visited >= CONFIG.MiscNoclipInitBatch
+                or (visited % 4 == 0
+                    and (os.clock() - started) * 1000 >= CONFIG.MiscNoclipInitSliceMs) then
+                break
+            end
+        end
+        return #pending > 0
+    end
+    -- Первые узлы обрабатываются сразу, остальные — с передачей кадра.
+    if scanSlice() then
+        task.spawn(function()
+            while alive and state.noclip
+                and movement.noclipCharacter == character
+                and revision == movement.noclipScanRevision do
+                task.wait()
+                if not scanSlice() then return end
+            end
+        end)
+    end
 end
 
 function movement.retryAutoRotates()
