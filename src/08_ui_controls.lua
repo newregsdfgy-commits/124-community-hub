@@ -1139,18 +1139,25 @@ function movement.retryPending()
     return speedOK and autoRotateOK
 end
 
+-- Shared protected-access functions. Using a fresh capturing closure for
+-- every recorded part at 30Hz generates unnecessary short-lived Lua objects.
+-- Preserve the protected read/write and readback behavior.
+function movement.readCollision(obj) return obj.CanCollide end
+function movement.disableCollision(obj) obj.CanCollide = false end
+function movement.hasParent(obj) return obj.Parent ~= nil end
+
 -- A single protected/streaming BasePart must not disable Speed/Fly/Noclip.
 -- Readback covers setters that mutate CanCollide and then throw an error.
 function movement.recordPart(obj)
     if not obj:IsA("BasePart") then return true end
-    local readOK, collides = pcall(function() return obj.CanCollide end)
+    local readOK, collides = pcall(movement.readCollision, obj)
     if not readOK then return false end
     if movement.collisionOriginals[obj] == nil then
         movement.collisionOriginals[obj] = collides
     end
     if collides then
-        pcall(function() obj.CanCollide = false end)
-        local checked, after = pcall(function() return obj.CanCollide end)
+        pcall(movement.disableCollision, obj)
+        local checked, after = pcall(movement.readCollision, obj)
         return checked and after == false
     end
     return true
@@ -1380,7 +1387,7 @@ function movement.step()
         if now >= movement.nextNoclipAt then
             movement.nextNoclipAt = now + 1 / CONFIG.MiscNoclipRefreshHz
             for part in pairs(movement.collisionOriginals) do
-                local existsOK, exists = pcall(function() return part.Parent ~= nil end)
+                local existsOK, exists = pcall(movement.hasParent, part)
                 if not existsOK or not exists then
                     -- Drop destroyed parts rather than indefinitely retrying them.
                     movement.collisionOriginals[part] = nil
