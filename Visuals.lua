@@ -5303,71 +5303,61 @@ local function uiSafeView(raw)
     return raw
 end
 local TweenService = game:GetService("TweenService")
--- Nocturne UI 4.3 Premium Dark Edition: coherent design tokens, accessible
--- layout and event-driven motion. No new per-frame interface workers.
+-- Nocturne UI 5.0 / Zenin-reference geometry: charcoal surface, lilac accent.
+-- All existing game logic and control callbacks remain owned by their modules.
 local P = {
-    background = Color3.fromRGB(12, 12, 23),
-    panel = Color3.fromRGB(21, 20, 35),
-    tile = Color3.fromRGB(33, 30, 52),
-    border = Color3.fromRGB(101, 88, 140),
-    text = Color3.fromRGB(248, 246, 255),
-    dim = Color3.fromRGB(199, 193, 221),
-    accent = Color3.fromRGB(185, 143, 251),
-    off = Color3.fromRGB(61, 58, 84),
-    positive = Color3.fromRGB(117, 216, 179),
-    muted = Color3.fromRGB(153, 145, 180),
-    navIdle = Color3.fromRGB(28, 27, 46),
-    navHover = Color3.fromRGB(45, 37, 68),
-    navSelected = Color3.fromRGB(67, 45, 105),
-    choiceIdle = Color3.fromRGB(43, 39, 62),
-    choiceSelected = Color3.fromRGB(82, 58, 125),
+    background = Color3.fromRGB(17, 17, 19),
+    panel = Color3.fromRGB(23, 23, 26),
+    tile = Color3.fromRGB(27, 27, 31),
+    border = Color3.fromRGB(43, 43, 48),
+    text = Color3.fromRGB(238, 238, 240),
+    dim = Color3.fromRGB(151, 151, 159),
+    accent = Color3.fromRGB(157, 108, 225),
+    off = Color3.fromRGB(48, 48, 55),
+    positive = Color3.fromRGB(118, 188, 150),
+    muted = Color3.fromRGB(110, 110, 124),
+    navIdle = Color3.fromRGB(21, 21, 24),
+    navHover = Color3.fromRGB(35, 33, 41),
+    navSelected = Color3.fromRGB(36, 31, 44),
+    choiceIdle = Color3.fromRGB(34, 34, 39),
+    choiceSelected = Color3.fromRGB(51, 41, 65),
 }
 -- Single source of truth for new UI geometry, motion and accent details.
 -- Existing windowMetrics and component hit-box dimensions remain untouched.
 local UI_TOKENS = {
-    radius = {panel = 18, surface = 16, card = 12, action = 12, control = 12},
-    motion = {open = 0.22, tab = 0.20, toggle = 0.14, hover = 0.16,
-        notification = 0.22},
-    colors = {ice = Color3.fromRGB(117, 216, 224),
-        violet = Color3.fromRGB(185, 143, 251),
-        innerBorder = Color3.fromRGB(135, 117, 176),
-        inactiveText = Color3.fromRGB(199, 193, 221)},
-    glow = {outerIdle = 0.88, outerActive = 0.64,
-        innerIdle = 0.71, innerActive = 0.39},
+    radius = {panel = 11, surface = 10, card = 8, action = 8, control = 8},
+    motion = {open = 0.22, tab = 0.18, toggle = 0.14, hover = 0.12,
+        notification = 0.20},
+    colors = {ice = Color3.fromRGB(181, 160, 224),
+        violet = Color3.fromRGB(157, 108, 225),
+        innerBorder = Color3.fromRGB(58, 57, 67),
+        inactiveText = Color3.fromRGB(151, 151, 159)},
+    accentPresets = {nocturne = Color3.fromRGB(157, 108, 225),
+        warm = Color3.fromRGB(230, 83, 89)},
+    -- Ref image has no continuous ambient glow; keep lifecycle APIs but
+    -- disable the four old infinite decorative tweens in the new skin.
+    glow = {enabled = false, outerIdle = 1, outerActive = 1,
+        innerIdle = 1, innerActive = 1},
 }
 -- На телефоне даже альбомный экран остаётся одноколоночным: элементы
 -- управления не должны уменьшаться до нечитабельного размера.
 local function isReferenceLandscape(view)
-    -- Avoid shrinking tap targets on short landscape touch displays.
-    return UserInputService.TouchEnabled and view.X >= 960
-        and view.Y >= 540 and view.X >= view.Y * 1.35
+    return UserInputService.TouchEnabled and view.X >= 760
+        and view.Y >= 420 and view.X >= view.Y * 1.25
 end
--- Window never hugs the screen border: the screenshot exposed too-small
--- margins, unreadable columns and controls fighting for the header region.
-local wideLayout = isReferenceLandscape(uiSafeView(viewport))
-    or ((not UserInputService.TouchEnabled) and viewport.X >= 770 and viewport.Y >= 560)
 local function windowMetrics(view)
     view = uiSafeView(view)
     local mobile = UserInputService.TouchEnabled
-    local screenshotMobile = isReferenceLandscape(view)
-    local wide = screenshotMobile or ((not mobile) and view.X >= 770 and view.Y >= 560)
-    local marginX = mobile and 16 or 34
-    local marginY = mobile and 18 or 38
-    if screenshotMobile then
-        -- Keep native touch targets in 950x520 reference coordinates.
-        -- A physical safe margin must remain even when landscape is short.
-        local scale = math.clamp(math.min((view.X - marginX * 2) / 950,
-            (view.Y - marginY * 2) / 520), 0.36, 1)
-        return 950, 520, true, scale
-    end
-    local landscape = view.X > view.Y
-    local availableWidth = math.max(160, view.X - marginX * 2)
-    local preferredWidth = wide and 930 or (mobile and landscape and 610 or 460)
-    local width = math.min(availableWidth, preferredWidth)
-    local availableHeight = math.max(120, view.Y - marginY * 2)
-    local height = math.min(wide and 505 or 590, availableHeight)
+    local horizontal = view.X >= 770 and view.Y >= 450
+    local marginX = mobile and 12 or 28
+    local marginY = mobile and 12 or 24
+    local width = math.min(850, math.max(160, view.X - marginX * 2))
+    local height = math.min(545, math.max(120, view.Y - marginY * 2))
+    local wide = horizontal and width >= 735 and height >= 410
+    -- Keep native touch targets rather than applying a scaled 950px mock.
     return width, height, wide, 1
 end
+local wideLayout = select(3, windowMetrics(viewport))
 local winWidth, winHeight, _, initialScale = windowMetrics(viewport)
 local uiBaseScale = initialScale
 -- Separate behind-the-panel aura: no UI-only painting over world geometry.
@@ -5376,17 +5366,18 @@ local aura = mk("Frame", {
     Position = UDim2.fromScale(0.5, 0.5),
     Size = UDim2.fromOffset(winWidth + 8, winHeight + 8),
     BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1,
+    Visible = UI_TOKENS.glow.enabled,
 }, gui)
-round(aura, 18)
+round(aura, UI_TOKENS.radius.panel)
 local auraOuterStroke = mk("UIStroke", {
-    Color = Color3.fromRGB(151, 90, 234),
+    Color = Color3.fromRGB(157, 108, 225),
     Thickness = 7, Transparency = 0.88,
 }, aura)
 local auraInner = mk("Frame", {
     Name = "VioletAuraCore", Size = UDim2.fromScale(1, 1),
     BackgroundTransparency = 1, BorderSizePixel = 0,
 }, aura)
-round(auraInner, 18)
+round(auraInner, UI_TOKENS.radius.panel)
 local auraInnerStroke = mk("UIStroke", {
     Color = P.accent, Thickness = 2, Transparency = 0.71,
 }, auraInner)
@@ -5406,11 +5397,11 @@ mk("UIStroke", {Color = UI_TOKENS.colors.innerBorder,
 -- Thin internal bevel gives depth without costly post-processing passes.
 mk("Frame", {Name = "NocturneBevel", Position = UDim2.fromOffset(18, 1),
     Size = UDim2.new(1, -36, 0, 1), BackgroundColor3 = UI_TOKENS.colors.ice,
-    BackgroundTransparency = 0.76, BorderSizePixel = 0, Active = false,
+    BackgroundTransparency = 0.92, BorderSizePixel = 0, Active = false,
 }, panel)
 mk("UIGradient", {Rotation = 110,
-    Color = ColorSequence.new(Color3.fromRGB(33, 26, 51),
-        Color3.fromRGB(11, 12, 23))}, panel)
+    Color = ColorSequence.new(Color3.fromRGB(19, 19, 22),
+        Color3.fromRGB(15, 15, 17))}, panel)
 local panelScale = mk("UIScale", {Scale = uiBaseScale}, panel)
 local function syncVioletAura()
     if not panel.Parent or not aura.Parent then return end
@@ -5418,7 +5409,7 @@ local function syncVioletAura()
     aura.Size = UDim2.new(panel.Size.X.Scale, panel.Size.X.Offset + 8,
         panel.Size.Y.Scale, panel.Size.Y.Offset + 8)
     auraScale.Scale = panelScale.Scale
-    aura.Visible = panel.Visible
+    aura.Visible = UI_TOKENS.glow.enabled and panel.Visible
 end
 connect(panel:GetPropertyChangedSignal("Position"), syncVioletAura)
 connect(panel:GetPropertyChangedSignal("Size"), syncVioletAura)
@@ -5480,8 +5471,8 @@ end
 local cornerWash = mk("Frame", {
     Name = "VioletCornerWash", AnchorPoint = Vector2.new(1, 1),
     Position = UDim2.fromScale(1, 1), Size = UDim2.fromOffset(310, 190),
-    BackgroundColor3 = Color3.fromRGB(77, 52, 126),
-    BackgroundTransparency = 0.88, BorderSizePixel = 0, Active = false,
+    BackgroundColor3 = P.accent,
+    BackgroundTransparency = 1, BorderSizePixel = 0, Active = false, Visible = false,
 }, panel)
 round(cornerWash, 110)
 mk("UIGradient", {
@@ -5492,25 +5483,25 @@ mk("UIGradient", {
     }),
 }, cornerWash)
 local bar = mk("Frame", {
-    Name = "DragBar", BackgroundColor3 = Color3.fromRGB(23, 21, 39),
+    Name = "DragBar", BackgroundColor3 = Color3.fromRGB(21, 21, 23),
     BackgroundTransparency = 0,
-    Size = UDim2.new(1, 0, 0, 76), Active = true,
+    Size = UDim2.new(1, 0, 0, 52), Active = true,
 }, panel)
 -- Static gradient only; no perpetual UI animation or extra frame hooks.
 mk("UIGradient", {Rotation = 0,
-    Color = ColorSequence.new(Color3.fromRGB(39, 28, 61),
-        Color3.fromRGB(19, 20, 36))}, bar)
+    Color = ColorSequence.new(Color3.fromRGB(23, 23, 26),
+        Color3.fromRGB(18, 18, 20))}, bar)
 -- Deliberate 3px cyan-to-amethyst signature; decorative, never captures input.
 local signature = mk("Frame", {
-    Name = "NocturneSignature", Position = UDim2.fromOffset(17, 0),
-    Size = UDim2.new(0.47, -38, 0, 3),
-    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-    BackgroundTransparency = 0.22, BorderSizePixel = 0, Active = false,
+    Name = "NocturneSignature", Position = UDim2.fromOffset(14, 0),
+    Size = UDim2.fromOffset(100, 2),
+    BackgroundColor3 = P.accent,
+    BackgroundTransparency = 0.26, BorderSizePixel = 0, Active = false,
 }, bar)
 round(signature, 2)
 mk("UIGradient", {Rotation = 0,
-    Color = ColorSequence.new(Color3.fromRGB(117, 216, 224),
-        P.accent)}, signature)
+    Color = ColorSequence.new(P.accent,
+        Color3.fromRGB(78, 64, 105))}, signature)
 
 -- Glow lifecycle: 4 engine-owned auto-reverse tweens, zero per-frame Lua work.
 -- Never create them again while running; stop when hidden or unloaded.
@@ -5537,7 +5528,8 @@ local function syncGlowAnimation()
     local reducedMotion = state.performanceMode == "ECO"
         or (state.performanceGuard and perfCounters.guard.level >= 2)
     if not alive or not gui.Parent or not panel.Parent
-        or not gui.Enabled or not panel.Visible or reducedMotion then
+        or not gui.Enabled or not panel.Visible or reducedMotion
+        or not UI_TOKENS.glow.enabled then
         if glowActive then stopMenuGlow() end
         return
     end
@@ -5569,20 +5561,20 @@ boosterPro.syncGlowAnimation = syncGlowAnimation
 syncGlowAnimation()
 
 local emblem = mk("TextButton", {
-    Name = "BrandMark", Visible = true, BackgroundColor3 = Color3.fromRGB(71, 48, 113),
-    BorderSizePixel = 0, Position = UDim2.fromOffset(17, 16),
-    Size = UDim2.fromOffset(40, 40),
+    Name = "BrandMark", Visible = true, BackgroundColor3 = Color3.fromRGB(44, 35, 57),
+    BorderSizePixel = 0, Position = UDim2.fromOffset(13, 10),
+    Size = UDim2.fromOffset(32, 32),
     Text = "", AutoButtonColor = false, Active = true,
 }, bar)
-round(emblem, 11)
+round(emblem, 8)
 mk("UIStroke", {Color = P.accent, Thickness = 1, Transparency = 0.28}, emblem)
 mk("UIGradient", {Rotation = 130,
-    Color = ColorSequence.new(Color3.fromRGB(101, 68, 153),
-        Color3.fromRGB(48, 36, 82))}, emblem)
+    Color = ColorSequence.new(Color3.fromRGB(64, 48, 82),
+        Color3.fromRGB(35, 31, 43))}, emblem)
 mk("Frame", {
-    Name = "BrandFacet", Position = UDim2.fromOffset(7, 7),
-    Size = UDim2.fromOffset(12, 2), BorderSizePixel = 0,
-    BackgroundColor3 = Color3.fromRGB(155, 234, 237),
+    Name = "BrandFacet", Position = UDim2.fromOffset(6, 6),
+    Size = UDim2.fromOffset(9, 2), BorderSizePixel = 0,
+    BackgroundColor3 = Color3.fromRGB(169, 142, 212),
     BackgroundTransparency = 0.20, Active = false,
 }, emblem)
 -- Direct bar child: existing header drag guard recognises TextButton
@@ -5590,30 +5582,30 @@ mk("Frame", {
 local dashboardShortcut = emblem
 mk("TextLabel", {
     BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
-    Text = "124", Font = Enum.Font.GothamBold,
-    TextColor3 = P.text, TextSize = 13,
+    Text = "N", Font = Enum.Font.GothamBold,
+    TextColor3 = P.text, TextSize = 15,
 }, emblem)
 mk("TextLabel", {
     Name = "BrandTitle", BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(66, 15), Size = UDim2.fromOffset(151, 22),
-    Text = "124 VISUALS", TextColor3 = P.text, TextSize = 16,
+    Position = UDim2.fromOffset(54, 7), Size = UDim2.fromOffset(148, 22),
+    Text = "NOCTURNE", TextColor3 = P.text, TextSize = 15,
     Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left,
     TextTruncate = Enum.TextTruncate.AtEnd,
 }, bar)
 mk("TextLabel", {
     Name = "BrandCaption", BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(67, 38), Size = UDim2.fromOffset(151, 16),
-    Text = "NOCTURNE  /  v" .. CONFIG.Version,
-    TextColor3 = P.muted, Font = Enum.Font.Code,
+    Position = UDim2.fromOffset(54, 27), Size = UDim2.fromOffset(180, 15),
+    Text = "124 VISUALS  /  v" .. CONFIG.Version,
+    TextColor3 = P.muted, Font = Enum.Font.GothamMedium,
     TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
     TextTruncate = Enum.TextTruncate.AtEnd,
 }, bar)
 local pageHeader = mk("TextLabel", {
     Name = "CurrentPageTitle", BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(222, 15), Size = UDim2.new(1, -353, 0, 25),
-    Text = "ОБЗОР", TextColor3 = P.text, TextSize = 17,
-    Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left,
-    Visible = false, TextTruncate = Enum.TextTruncate.AtEnd,
+    Position = UDim2.new(0.42, 0, 0, 12), Size = UDim2.new(0.30, 0, 0, 25),
+    Text = "ОБЗОР", TextColor3 = P.text, TextSize = 12,
+    Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Center,
+    Visible = true, TextTruncate = Enum.TextTruncate.AtEnd,
 }, bar)
 local pageSubHeader = mk("TextLabel", {
     Name = "CurrentPageSubtitle", BackgroundTransparency = 1,
@@ -5625,47 +5617,68 @@ local pageSubHeader = mk("TextLabel", {
 }, bar)
 local cleanup -- Обработчик выгрузки определяется ниже.
 local hide = mk("TextButton", {
-    Name = "Minimize", Position = UDim2.new(1, -100, 0, 17),
-    Size = UDim2.fromOffset(42, 42), BackgroundColor3 = Color3.fromRGB(44, 39, 63),
+    Name = "Minimize", Position = UDim2.new(1, -86, 0, 7),
+    Size = UDim2.fromOffset(38, 38), BackgroundColor3 = P.tile,
     Text = "—", TextColor3 = P.dim, TextSize = 16,
     Font = Enum.Font.GothamMedium, AutoButtonColor = true,
 }, bar)
 round(hide, 11)
 mk("UIStroke", {Color = P.border, Transparency = 0.57, Thickness = 1}, hide)
 local close = mk("TextButton", {
-    Name = "CloseHub", Position = UDim2.new(1, -51, 0, 17),
-    Size = UDim2.fromOffset(42, 42), BackgroundColor3 = Color3.fromRGB(54, 37, 58),
-    Text = "×", TextColor3 = Color3.fromRGB(242, 146, 154),
+    Name = "CloseHub", Position = UDim2.new(1, -43, 0, 7),
+    Size = UDim2.fromOffset(38, 38), BackgroundColor3 = P.tile,
+    Text = "×", TextColor3 = P.dim,
     Font = Enum.Font.GothamMedium, TextSize = 16, AutoButtonColor = true,
 }, bar)
 round(close, 11)
-mk("UIStroke", {Color = Color3.fromRGB(192, 106, 154),
-    Transparency = 0.65, Thickness = 1}, close)
+mk("UIStroke", {Color = P.border,
+    Transparency = 0.22, Thickness = 1}, close)
+-- Minimal vector settings icon, not an emoji or asset-loaded image.
+local settingsHeader = mk("TextButton", {
+    Name = "SettingsShortcut", Position = UDim2.new(1, -129, 0, 7),
+    Size = UDim2.fromOffset(38, 38), BackgroundColor3 = P.tile,
+    Text = "", BorderSizePixel = 0, AutoButtonColor = false, Active = true,
+}, bar)
+round(settingsHeader, 8)
+mk("UIStroke", {Color = P.border, Transparency = 0.25, Thickness = 1}, settingsHeader)
+for i = 1, 2 do
+    mk("Frame", {
+        Name = "SettingsRail" .. i, BackgroundColor3 = P.dim,
+        BorderSizePixel = 0, Position = UDim2.fromOffset(9, i == 1 and 12 or 21),
+        Size = UDim2.fromOffset(16, 1),
+    }, settingsHeader)
+    local knob = mk("Frame", {
+        Name = "SettingsDot" .. i, BackgroundColor3 = P.accent,
+        BorderSizePixel = 0, Position = UDim2.fromOffset(i == 1 and 13 or 19,
+            i == 1 and 9 or 18), Size = UDim2.fromOffset(5, 5),
+    }, settingsHeader)
+    round(knob, 3)
+end
 mk("Frame", {
     Name = "HeaderDivider", BorderSizePixel = 0, BackgroundColor3 = P.border,
-    Position = UDim2.fromOffset(0, 75), Size = UDim2.new(1, 0, 0, 1),
+    Position = UDim2.fromOffset(0, 51), Size = UDim2.new(1, 0, 0, 1),
 }, panel)
 -- Continuous glass content plate lives BEHIND independently scrollable pages.
 local contentPlate = mk("Frame", {
     Name = "PremiumContentPlate",
-    Position = UDim2.fromOffset(207, 81),
-    Size = UDim2.new(1, -220, 1, -121),
-    BackgroundColor3 = Color3.fromRGB(21, 20, 37),
+    Position = UDim2.fromOffset(12, 59),
+    Size = UDim2.new(1, -24, 1, -144),
+    BackgroundColor3 = P.panel,
     BorderSizePixel = 0, ClipsDescendants = true,
 }, panel)
-round(contentPlate, 16)
-mk("UIStroke", {Color = P.border, Transparency = 0.46, Thickness = 1}, contentPlate)
+round(contentPlate, 9)
+mk("UIStroke", {Color = P.border, Transparency = 0.34, Thickness = 1}, contentPlate)
 mk("UIGradient", {
-    Rotation = 18,
-    Color = ColorSequence.new(Color3.fromRGB(32, 27, 48),
-        Color3.fromRGB(15, 16, 30)),
+    Rotation = 90,
+    Color = ColorSequence.new(Color3.fromRGB(24, 24, 27),
+        Color3.fromRGB(20, 20, 23)),
 }, contentPlate)
 local plateShine = mk("Frame", {
     Name = "VioletHeaderSheen", AnchorPoint = Vector2.new(1, 0),
     Position = UDim2.new(1, 0, 0, 0),
     Size = UDim2.new(0.52, 0, 0, 125),
-    BackgroundColor3 = Color3.fromRGB(108, 76, 158),
-    BackgroundTransparency = 0.91, BorderSizePixel = 0, Active = false,
+    BackgroundColor3 = P.accent,
+    BackgroundTransparency = 1, BorderSizePixel = 0, Active = false, Visible = false,
 }, contentPlate)
 round(plateShine, 68)
 mk("UIGradient", {
@@ -5676,22 +5689,22 @@ mk("UIGradient", {
     }),
 }, plateShine)
 
--- Reference 403VIP: permanent LEFT navigation in desktop and portrait layouts.
--- The narrow sidebar preserves a large invisible click region for each tab.
+-- Zenin reference: navigation is a persistent compact BOTTOM strip;
+-- existing pages and their callbacks retain their original identities.
 local tabs = mk("Frame", {
-    Name = "VisualsNavigation", BackgroundColor3 = Color3.fromRGB(19, 18, 31),
+    Name = "VisualsNavigation", BackgroundColor3 = Color3.fromRGB(21, 21, 23),
     BorderSizePixel = 0,
-    Position = UDim2.fromOffset(0, 76), Size = UDim2.new(0, 196, 1, -76),
+    Position = UDim2.new(0, 0, 1, -54), Size = UDim2.new(1, 0, 0, 54),
     ClipsDescendants = true,
 }, panel)
 mk("UIGradient", {Rotation = 90,
-    Color = ColorSequence.new(Color3.fromRGB(29, 24, 45),
-        Color3.fromRGB(16, 17, 29))}, tabs)
+    Color = ColorSequence.new(Color3.fromRGB(23, 23, 26),
+        Color3.fromRGB(19, 19, 21))}, tabs)
 local sidebarAura = mk("Frame", {
     Name = "SidebarVioletSheen", AnchorPoint = Vector2.new(0, 1),
     Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 150),
     BackgroundColor3 = Color3.fromRGB(88, 54, 146),
-    BackgroundTransparency = 0.93, BorderSizePixel = 0, Active = false,
+    BackgroundTransparency = 1, BorderSizePixel = 0, Active = false, Visible = false,
 }, tabs)
 mk("UIGradient", {Rotation = 90,
     Transparency = NumberSequence.new({
@@ -5702,38 +5715,86 @@ mk("UIGradient", {Rotation = 90,
 -- В v1.0.0 линия занимала полный слот и выталкивала вкладки ЗА окно.
 mk("Frame", {
     Name = "NavLine", BackgroundColor3 = P.border,
-    BorderSizePixel = 0, BackgroundTransparency = 0.48,
-    Position = UDim2.new(1, -1, 0, 0), Size = UDim2.new(0, 1, 1, 0),
+    BorderSizePixel = 0, BackgroundTransparency = 0.1,
+    Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 1),
 }, tabs)
 -- Small navigation overline stays outside the scrolling list.
 local navOverline = mk("TextLabel", {
     Name = "NavigationOverline", BackgroundTransparency = 1,
     Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -23, 0, 18),
-    Text = "НАВИГАЦИЯ", Font = Enum.Font.GothamBold,
+    Text = "НАВИГАЦИЯ", Font = Enum.Font.GothamBold, Visible = false,
     TextSize = 10, TextColor3 = P.muted, TextXAlignment = Enum.TextXAlignment.Left,
     TextTruncate = Enum.TextTruncate.AtEnd,
 }, tabs)
 local navSlots = mk("ScrollingFrame", {
     Name = "NavigationSlots", BackgroundTransparency = 1, BorderSizePixel = 0,
-    Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 1, -90),
+    Position = UDim2.fromOffset(8, 5), Size = UDim2.new(1, -16, 1, -10),
     CanvasSize = UDim2.fromOffset(0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    ScrollBarThickness = 2, ScrollBarImageColor3 = P.accent,
+    AutomaticCanvasSize = Enum.AutomaticSize.None,
+    ScrollingDirection = Enum.ScrollingDirection.X,
+    ScrollBarThickness = 0, ScrollBarImageColor3 = P.accent,
     Active = true, ClipsDescendants = true,
 }, tabs)
 mk("UIPadding", {
-    PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9),
-    PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 7),
+    PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8),
+    PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2),
 }, navSlots)
 local navigationLayout = mk("UIListLayout", {
-    FillDirection = Enum.FillDirection.Vertical,
-    HorizontalAlignment = Enum.HorizontalAlignment.Center,
-    VerticalAlignment = Enum.VerticalAlignment.Top,
+    FillDirection = Enum.FillDirection.Horizontal,
+    HorizontalAlignment = Enum.HorizontalAlignment.Left,
+    VerticalAlignment = Enum.VerticalAlignment.Center,
     SortOrder = Enum.SortOrder.LayoutOrder,
-    Padding = UDim.new(0, 4),
+    Padding = UDim.new(0, 6),
 }, navSlots)
 local tabButtons, tabUnderline, tabOutlines, pages, pageColumns = {}, {}, {}, {}, {}
+local navIconStrokes, navIconFills = {}, {}
+local function buildNavIcon(parent, key)
+    local holder = mk("Frame", {Name = "NavIcon", BackgroundTransparency = 1,
+        BorderSizePixel = 0, Position = UDim2.fromOffset(12, 10),
+        Size = UDim2.fromOffset(20, 20), Active = false}, parent)
+    local strokes, fills = {}, {}
+    local function outline(x, y, w, h, radius)
+        local f = mk("Frame", {BackgroundTransparency = 1, BorderSizePixel = 0,
+            Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
+            Active = false}, holder)
+        round(f, radius)
+        strokes[#strokes + 1] = mk("UIStroke", {
+            Color = P.dim, Thickness = 1.25, Transparency = 0.08,
+        }, f)
+    end
+    local function solid(x, y, w, h, radius)
+        local f = mk("Frame", {BackgroundColor3 = P.dim, BorderSizePixel = 0,
+            Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
+            Active = false}, holder)
+        if radius then round(f, radius) end
+        fills[#fills + 1] = f
+    end
+    if key == "ESP" then
+        outline(1, 6, 18, 9, 8)
+        solid(8, 8, 4, 4, 2)
+    elseif key == "AIM" then
+        outline(4, 4, 12, 12, 6)
+        outline(8, 8, 4, 4, 2)
+        solid(9, 0, 2, 4, 1)
+        solid(9, 16, 2, 4, 1)
+    elseif key == "PLAYER" then
+        outline(7, 2, 6, 6, 3)
+        outline(3, 11, 14, 7, 4)
+    elseif key == "MISC" then
+        solid(2, 5, 16, 1)
+        solid(2, 14, 16, 1)
+        outline(5, 2, 6, 6, 3)
+        outline(11, 11, 6, 6, 3)
+    elseif key == "MEMORY" then
+        outline(4, 3, 12, 14, 3)
+        outline(7, 7, 6, 6, 2)
+        solid(2, 7, 2, 6)
+        solid(16, 7, 2, 6)
+    else
+        outline(3, 5, 14, 11, 4)
+    end
+    navIconStrokes[key], navIconFills[key] = strokes, fills
+end
 local currentPage = "ESP"
 -- Only the outgoing and selected strokes animate during a navigation click.
 local navStrokeTweens = {}
@@ -5948,14 +6009,14 @@ for idx, tab in ipairs(navigation) do
         Name = key .. "Tab", LayoutOrder = idx,
         BackgroundColor3 = P.navIdle,
         BorderSizePixel = 0,
-        Size = UDim2.new(1, -6, 0, 56),
-        Text = tab.symbol .. "  " .. tab.label,
+        Size = UDim2.fromOffset(145, 38),
+        Text = "        " .. tab.label,
         Visible = not tab.hidden,
-        Font = Enum.Font.GothamMedium, TextSize = 11,
-        TextXAlignment = Enum.TextXAlignment.Center,
+        Font = Enum.Font.GothamMedium, TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Left,
         TextColor3 = P.dim, AutoButtonColor = false, Active = true,
     }, navSlots)
-    round(button, 10)
+    round(button, 7)
     tabOutlines[key] = mk("UIStroke", {Color = P.accent, Transparency = 0.96, Thickness = 1}, button)
     -- Mouse hover is optional decoration; the click path is unchanged.
     connect(button.MouseEnter, function()
@@ -5969,19 +6030,21 @@ for idx, tab in ipairs(navigation) do
         end
     end)
     tabButtons[key] = button
+    buildNavIcon(button, key)
     tabUnderline[key] = mk("Frame", {
         Name = "ActiveLine", BackgroundColor3 = P.accent,
-        BorderSizePixel = 0, Position = UDim2.fromOffset(3, 10),
-        Size = UDim2.fromOffset(3, 28), Visible = false, Active = false,
+        BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 1),
+        Position = UDim2.new(0.5, 0, 1, -1),
+        Size = UDim2.fromOffset(48, 2), Visible = false, Active = false,
     }, button)
     round(tabUnderline[key], 2)
-    mk("UIGradient", {Rotation = 90,
-        Color = ColorSequence.new(Color3.fromRGB(117, 216, 224),
-            P.accent)}, tabUnderline[key])
+    mk("UIGradient", {Rotation = 0,
+        Color = ColorSequence.new(P.accent,
+            Color3.fromRGB(120, 83, 169))}, tabUnderline[key])
     local page = mk("Frame", {
         Name = key .. "Page", BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(12, 82),
-        Size = UDim2.new(1, -24, 1, -155),
+        Position = UDim2.fromOffset(13, 61),
+        Size = UDim2.new(1, -26, 1, -149),
         Visible = key == "HOME", ClipsDescendants = true,
     }, panel)
     pages[key] = page
@@ -6043,8 +6106,8 @@ do
         round(card, 11)
         mk("UIStroke", {Color = P.border, Transparency = 0.50, Thickness = 1}, card)
         mk("UIGradient", {Rotation = 25,
-            Color = ColorSequence.new(Color3.fromRGB(49, 39, 72),
-                Color3.fromRGB(26, 27, 45))}, card)
+            Color = ColorSequence.new(Color3.fromRGB(33, 33, 38),
+                Color3.fromRGB(26, 26, 30))}, card)
         mk("Frame", {Name = "MetricRule", BorderSizePixel = 0,
             Position = UDim2.fromOffset(13, 9), Size = UDim2.fromOffset(18, 2),
             BackgroundColor3 = P.accent}, card)
@@ -6078,8 +6141,8 @@ do
     round(chart, 12)
     mk("UIStroke", {Color = P.border, Transparency = 0.43}, chart)
     mk("UIGradient", {Rotation = 110,
-        Color = ColorSequence.new(Color3.fromRGB(35, 29, 52),
-            Color3.fromRGB(22, 23, 39))}, chart)
+        Color = ColorSequence.new(Color3.fromRGB(31, 31, 35),
+            Color3.fromRGB(22, 22, 26))}, chart)
     mk("TextLabel", {
         BackgroundTransparency = 1, Position = UDim2.fromOffset(17, 12),
         Size = UDim2.new(1, -34, 0, 26),
@@ -6111,8 +6174,8 @@ do
     round(actions, 12)
     mk("UIStroke", {Color = P.border, Transparency = 0.43}, actions)
     mk("UIGradient", {Rotation = 90,
-        Color = ColorSequence.new(Color3.fromRGB(35, 29, 52),
-            Color3.fromRGB(22, 23, 39))}, actions)
+        Color = ColorSequence.new(Color3.fromRGB(31, 31, 35),
+            Color3.fromRGB(22, 22, 26))}, actions)
     mk("TextLabel", {
         BackgroundTransparency = 1, Position = UDim2.fromOffset(13, 12),
         Size = UDim2.new(1, -26, 0, 25),
@@ -6184,8 +6247,8 @@ do
     round(info, 10)
     mk("UIStroke", {Color = P.border, Transparency = 0.55, Thickness = 1}, info)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(40, 32, 59),
-            Color3.fromRGB(28, 26, 46))}, info)
+        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
+            Color3.fromRGB(24, 24, 28))}, info)
     mk("TextLabel", {
         BackgroundTransparency = 1, Position = UDim2.fromOffset(17, 9),
         Size = UDim2.new(1, -30, 0, 20),
@@ -6304,108 +6367,83 @@ local function registerWidget(page, widget)
     return widget
 end
 local sliderDrag = nil -- Cancel an active thumb gesture when viewport changes.
+-- Compact horizontal reference on PC; portrait switches only the CONTENT to
+-- one column. The bottom navigation remains available and swipeable on touch.
 local function applyResponsiveLayout()
     sliderDrag = nil
     local view = Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or viewport
     local width, height, wide, baseScale = windowMetrics(view)
-    -- Responsive transitions must cancel the previous animation before
-    -- replacing its base scale; otherwise menu can leave the viewport.
     if panelTween then panelTween:Cancel(); panelTween = nil end
     uiBaseScale = baseScale
     panelScale.Scale = uiBaseScale
     panel.Size = UDim2.fromOffset(width, height)
     panel.Position = boosterPro.clampWindowPosition(panel.Position, panel.Size, panel.AnchorPoint)
     if boosterPro.floatingButton then
-        boosterPro.floatingButton.Position = boosterPro.clampWindowPosition(boosterPro.floatingButton.Position,
-            boosterPro.floatingButton.Size, boosterPro.floatingButton.AnchorPoint)
+        boosterPro.floatingButton.Position =
+            boosterPro.clampWindowPosition(boosterPro.floatingButton.Position,
+                boosterPro.floatingButton.Size, boosterPro.floatingButton.AnchorPoint)
     end
     wideLayout = wide
-    -- Compact touch sidebar: prioritize readable content and actual tap areas.
-    -- No global scale on small phones; navigation remains scrollable.
-    local sidebarWidth = wide and (width >= 900 and 184 or 156)
-        or (width < 340 and 68 or width < 430 and 78 or 94)
-    local contentX = sidebarWidth + (wide and 11 or 9)
-    local contentRight = wide and 13 or 9
-    contentPlate.Position = UDim2.fromOffset(contentX, 81)
-    contentPlate.Size = UDim2.new(1, -contentX - contentRight, 1, wide and -121 or -120)
-    -- On very short displays, keep the footer outside the scrollable content.
+    local navHeight = height < 340 and 48 or 54
+    local top = 60
+    local contentX, contentRight = 13, 13
+    local bottom = navHeight + 34
+    contentPlate.Position = UDim2.fromOffset(contentX, top)
+    contentPlate.Size = UDim2.new(1, -contentX - contentRight, 1, -top - bottom)
     contentPlate.ClipsDescendants = true
-    pageHeader.Visible, pageSubHeader.Visible = wide and width >= 850,
-        wide and width >= 850
-    -- Единая шапка 76px не перекрывается навигацией.
-    local sidebarHeader = 76
-    local compactShort = not wide and height < 320
-    local navTop = wide and 31 or (compactShort and 26 or 29)
-    local bottomReserve = wide and 39 or (height < 300 and 9 or 53)
-    local buttonHeight = wide and 49 or 44 -- Keep 5 tabs within ordinary desktop height.
-    tabs.Position = UDim2.fromOffset(0, sidebarHeader)
-    tabs.Size = UDim2.new(0, sidebarWidth, 1, -sidebarHeader)
-    navSlots.Position = UDim2.fromOffset(0, navTop)
-    navOverline.Visible = not compactShort
-    navOverline.Text = sidebarWidth < 108 and "МЕНЮ" or "НАВИГАЦИЯ"
-    navOverline.TextSize = sidebarWidth < 108 and 9 or 10
+    -- Header: logo, current page, settings/minimize/close; never overlay content.
+    pageHeader.Visible = width >= 610
+    pageSubHeader.Visible = false
+    pageHeader.Position = UDim2.new(0.42, 0, 0, 13)
+    pageHeader.Size = UDim2.new(0.29, 0, 0, 23)
+    tabs.Position = UDim2.new(0, 0, 1, -navHeight)
+    tabs.Size = UDim2.new(1, 0, 0, navHeight)
+    navOverline.Visible = false
     if boosterPro.dashboard and boosterPro.dashboard.sidebarStatus then
-        local conn = boosterPro.dashboard.sidebarStatus
-        conn.Text = sidebarWidth < 108 and "●" or "●  CLIENT ONLINE"
-        conn.Position = UDim2.new(0, sidebarWidth < 108 and 19 or 14, 1, -38)
-        conn.Size = UDim2.new(1, -20, 0, 21)
-        conn.TextSize = sidebarWidth < 108 and 17 or 10
-        conn.Visible = height >= 310
+        boosterPro.dashboard.sidebarStatus.Visible = false
     end
-    navSlots.Size = UDim2.new(1, 0, 0,
-        math.max(0, height - sidebarHeader - navTop - bottomReserve))
-    navigationLayout.FillDirection = Enum.FillDirection.Vertical
-    navigationLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-    navigationLayout.VerticalAlignment = Enum.VerticalAlignment.Top
-    navigationLayout.Padding = UDim.new(0, wide and 6 or (compactShort and 3 or 5))
+    navSlots.Position = UDim2.fromOffset(8, 5)
+    navSlots.Size = UDim2.new(1, -16, 1, -10)
+    navigationLayout.FillDirection = Enum.FillDirection.Horizontal
+    navigationLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+    navigationLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+    navigationLayout.Padding = UDim.new(0, 6)
+    local buttonWidth = math.clamp(math.floor((width - 48 - 4 * 6) / 5), 92, 152)
+    navSlots.CanvasSize = UDim2.fromOffset(buttonWidth * 5 + 6 * 4 + 16, 0)
     for _, nav in ipairs(navigation) do
         local button = tabButtons[nav.key]
-        if wide then
-            button.Size = UDim2.new(1, -6, 0, buttonHeight)
-            button.Text = "  " .. nav.symbol .. "    " .. nav.label
-            button.TextSize = 13
-            button.TextXAlignment = Enum.TextXAlignment.Left
-        else
-            button.Size = UDim2.new(1, -4, 0, buttonHeight)
-            local short = nav.key == "MEMORY" and "MEM"
-                or nav.key == "MISC" and "SET" or nav.key
-            button.Text = nav.symbol .. "  " .. short
-            button.TextSize = compactShort and 9 or 11
-            button.TextXAlignment = Enum.TextXAlignment.Center
-        end
-        tabUnderline[nav.key].Position = UDim2.fromOffset(0, 5)
-        tabUnderline[nav.key].Size = UDim2.new(0, 3, 1, -10)
+        button.Size = UDim2.fromOffset(buttonWidth, navHeight - 14)
+        local short = nav.key == "MEMORY" and "Memory"
+            or nav.key == "MISC" and "Misc"
+            or nav.label
+        button.Text = "       " .. short
+        button.TextSize = buttonWidth < 108 and 10 or 12
+        button.TextXAlignment = Enum.TextXAlignment.Left
+        tabUnderline[nav.key].AnchorPoint = Vector2.new(0.5, 1)
+        tabUnderline[nav.key].Position = UDim2.new(0.5, 0, 1, -1)
+        tabUnderline[nav.key].Size = UDim2.fromOffset(
+            math.min(47, buttonWidth - 28), 2)
     end
     for _, page in pairs(pages) do
-        if wide then
-            page.Position = UDim2.fromOffset(contentX, 81)
-            page.Size = UDim2.new(1, -contentX - contentRight, 1, -121)
-        else
-            page.Position = UDim2.fromOffset(contentX, 81)
-            page.Size = UDim2.new(1, -contentX - contentRight, 1, -120)
-        end
+        page.Position = UDim2.fromOffset(contentX, top + 2)
+        page.Size = UDim2.new(1, -contentX - contentRight, 1, -top - bottom - 4)
         page.ClipsDescendants = true
         local info = pageColumns[page]
         if info then
-            -- The ESP page matches the reference image: one full-width
-            -- scrolling stack of violet cards instead of an old split preview.
-            -- Two columns need genuinely usable width (labels, sliders and
-            -- switches cannot fit in an arbitrary 250px half-column).
-            local singleColumn = (not wide) or page == pages.ESP
-                or (width - contentX - contentRight < 720)
+            local singleColumn = not wide
+                or width - contentX - contentRight < 710
             if singleColumn then
-                info.left.Position = UDim2.fromScale(0, 0)
+                info.left.Position = UDim2.fromOffset(0, 0)
                 info.left.Size = UDim2.fromScale(1, 1)
                 info.right.Visible = false
             else
                 info.left.Position = UDim2.fromOffset(0, 0)
-                info.left.Size = UDim2.new(0.5, -5, 1, 0)
-                info.right.Position = UDim2.new(0.5, 5, 0, 0)
-                info.right.Size = UDim2.new(0.5, -5, 1, 0)
+                info.left.Size = UDim2.new(0.5, -6, 1, 0)
+                info.right.Position = UDim2.new(0.5, 6, 0, 0)
+                info.right.Size = UDim2.new(0.5, -6, 1, 0)
                 info.right.Visible = true
             end
-            -- Reserve a fixed, non-scrollable AIM control strip above
-            -- both ScrollingFrames. Otherwise it would cover the old toggle.
+            -- Existing AIM HUD strip is fixed above both scroll areas.
             if page == pages.AIM then
                 local reserved = 52
                 for _, scroll in ipairs({info.left, info.right}) do
@@ -6423,25 +6461,23 @@ local function applyResponsiveLayout()
     end
     if boosterPro.dashboard then boosterPro.dashboard.layout(wide) end
     if boosterPro.uiFooter and boosterPro.uiFooter.Parent then
-        boosterPro.uiFooter.Position = UDim2.new(0, contentX, 1, -29)
-        boosterPro.uiFooter.Size = UDim2.new(1, -contentX - contentRight, 0, 22)
+        boosterPro.uiFooter.Position = UDim2.new(0, 14, 1, -navHeight - 28)
+        boosterPro.uiFooter.Size = UDim2.new(1, -28, 0, 21)
     end
     local brandTitle = bar:FindFirstChild("BrandTitle")
     local brandCaption = bar:FindFirstChild("BrandCaption")
     if brandTitle then
-        brandTitle.Position = UDim2.fromOffset(66, 14)
-        brandTitle.Size = UDim2.fromOffset(wide and 150 or math.max(60, math.min(155, width - 190)), 23)
-        brandTitle.TextSize = width < 340 and 12 or 16
-        -- On extremely narrow viewports the 42px Roblox window controls win.
-        brandTitle.Visible = width >= 280
+        brandTitle.Position = UDim2.fromOffset(54, 7)
+        brandTitle.Size = UDim2.fromOffset(width < 330 and 110 or 160, 22)
+        brandTitle.TextSize = width < 330 and 13 or 15
+        brandTitle.Visible = true
     end
     if brandCaption then
-        brandCaption.Position = UDim2.fromOffset(67, 38)
-        brandCaption.Size = UDim2.fromOffset(math.max(60, math.min(155, width - 190)), 16)
-        brandCaption.Visible = width >= 390
+        brandCaption.Position = UDim2.fromOffset(54, 27)
+        brandCaption.Size = UDim2.fromOffset(166, 15)
+        brandCaption.Visible = width >= 350
     end
 end
-
 -- Fixed page metadata belongs to the UI lifetime, not every tab press.
 -- Avoid two transient dictionary allocations on each navigation event.
 local pageTitles = {HOME = "Dashboard", ESP = "Visuals", AIM = "Aim",
@@ -6469,8 +6505,14 @@ local function showPage(key)
         page.Visible = selected
         tabButtons[name].BackgroundColor3 = selected and P.navSelected or P.navIdle
         tabButtons[name].TextColor3 = selected and P.text or P.dim
-        tabButtons[name].Font = selected and Enum.Font.GothamBold or Enum.Font.GothamMedium
+        tabButtons[name].Font = selected and Enum.Font.GothamSemibold or Enum.Font.GothamMedium
         tabUnderline[name].Visible = selected
+        for _, stroke in ipairs(navIconStrokes[name] or {}) do
+            stroke.Color = selected and P.accent or P.dim
+        end
+        for _, part in ipairs(navIconFills[name] or {}) do
+            part.BackgroundColor3 = selected and P.accent or P.dim
+        end
         local outline = tabOutlines[name]
         local desired = selected and 0.18 or 0.90
         local previousTween = navStrokeTweens[name]
@@ -6505,6 +6547,7 @@ for name, button in pairs(tabButtons) do
     safeActivate(button, function() showPage(name) end)
 end
 boosterPro.dashboard.openSettings = function() showPage("MEMORY") end
+safeActivate(settingsHeader, function() showPage("MEMORY") end)
 applyResponsiveLayout()
 showPage("ESP")
 -- On-demand layout audit; no RenderStepped loops or geometry mutation.
@@ -6527,8 +6570,8 @@ boosterPro.uiAudit = function()
             and panel.AbsoluteSize.Y >= 110},
         {"область настроек", contentPlate.AbsoluteSize.X >= 140
             and contentPlate.AbsoluteSize.Y >= 20},
-        {"левая навигация", tabs.AbsoluteSize.X >= 60
-            and navSlots.AbsoluteSize.Y >= 15},
+        {"нижняя навигация", tabs.AbsoluteSize.Y >= 45
+            and navSlots.AbsoluteSize.Y >= 30},
         {"разделы ESP/Aim/Player/Misc/Memory", buttons == 5},
         {"размер кнопок", minHeight >= 38},
         {"кнопки закрытия/сворачивания", close.AbsoluteSize.X >= 38
@@ -6541,7 +6584,7 @@ boosterPro.uiAudit = function()
         if entry[2] then passed = passed + 1
         else failures[#failures + 1] = entry[1] end
     end
-    return string.format("UI 2.0 %d/%d | экран %dx%d | меню %dx%d"
+    return string.format("UI 5.0 %d/%d | экран %dx%d | меню %dx%d"
             .. " | контент %dpx | навигация %dpx | %s",
         passed, #checks, raw.X, raw.Y,
         panel.AbsoluteSize.X, panel.AbsoluteSize.Y,
@@ -6838,7 +6881,7 @@ local function addSection(page, title, subtitle)
         or title == "MOVEMENT" or title == "UTILITY"
     local container = mk("Frame", {
         Name = title .. "Heading", BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, hero and 68 or 54),
+        Size = UDim2.new(1, 0, 0, hero and 48 or 42),
     }, columnFor(page))
     registerWidget(page, container)
     mk("Frame", {
@@ -6850,23 +6893,23 @@ local function addSection(page, title, subtitle)
     -- Every heading uses a vertical rule with reserved text padding.
     -- The old 19px *horizontal* rule literally ran across "ADVANCED".
     local sectionBar = mk("Frame", {Name = "SectionAccent", BackgroundColor3 = P.accent,
-        BorderSizePixel = 0, Position = UDim2.fromOffset(4, hero and 11 or 7),
-        Size = UDim2.fromOffset(hero and 4 or 3, hero and 23 or 19)}, container)
+        BorderSizePixel = 0, Position = UDim2.fromOffset(4, hero and 8 or 7),
+        Size = UDim2.fromOffset(3, hero and 17 or 15)}, container)
     round(sectionBar, 2)
     mk("UIGradient", {Rotation = 90,
-        Color = ColorSequence.new(Color3.fromRGB(117, 216, 224),
+        Color = ColorSequence.new(P.accent,
             P.accent)}, sectionBar)
     mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(18, hero and 5 or 3),
-        Size = UDim2.new(1, -28, 0, hero and 29 or 21),
-        Text = title, Font = Enum.Font.GothamBold, TextSize = hero and 17 or 13,
+        Position = UDim2.fromOffset(16, 3),
+        Size = UDim2.new(1, -28, 0, 21),
+        Text = title, Font = Enum.Font.GothamSemibold, TextSize = hero and 13 or 12,
         TextColor3 = P.text, TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, container)
     mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(18, hero and 40 or 29),
+        Position = UDim2.fromOffset(16, 23),
         Size = UDim2.new(1, -28, 0, 15),
         Text = subtitle, Font = Enum.Font.Gotham,
         TextSize = 10, TextColor3 = P.dim,
@@ -6877,36 +6920,36 @@ end
 
 local function addToggle(page, title, description, key, onChanged)
     local row = mk("TextButton", {
-        Name = key, Size = UDim2.new(1, 0, 0, 62),
+        Name = key, Size = UDim2.new(1, 0, 0, 52),
         BackgroundColor3 = P.tile, BorderSizePixel = 0,
         AutoButtonColor = false, Text = "",
     }, columnFor(page))
     registerWidget(page, row)
-    round(row, 12)
+    round(row, UI_TOKENS.radius.card)
     local rowBorder = mk("UIStroke", {Color = P.border, Transparency = 0.57, Thickness = 1}, row)
     local activeAccent = mk("Frame", {
         Name = "ToggleActiveRail", BackgroundColor3 = P.accent,
         BackgroundTransparency = 0.12, BorderSizePixel = 0,
-        Position = UDim2.fromOffset(4, 12), Size = UDim2.fromOffset(3, 38),
+        Position = UDim2.fromOffset(3, 12), Size = UDim2.fromOffset(2, 28),
         Visible = false, Active = false,
     }, row)
     round(activeAccent, 2)
     mk("UIGradient", {Rotation = 90,
-        Color = ColorSequence.new(Color3.fromRGB(117, 216, 224),
+        Color = ColorSequence.new(P.accent,
             P.accent)}, activeAccent)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(48, 39, 69),
-            Color3.fromRGB(28, 27, 47))}, row)
+        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
+            Color3.fromRGB(26, 26, 30))}, row)
     mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(16, 9), Size = UDim2.new(1, -79, 0, 22),
-        Text = title, TextSize = 13, Font = Enum.Font.GothamBold,
+        Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -75, 0, 21),
+        Text = title, TextSize = 12, Font = Enum.Font.GothamMedium,
         TextColor3 = P.text, TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, row)
     mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(16, 35), Size = UDim2.new(1, -79, 0, 17),
+        Position = UDim2.fromOffset(14, 28), Size = UDim2.new(1, -75, 0, 16),
         Text = description, TextSize = 10, Font = Enum.Font.Gotham,
         TextColor3 = P.dim, TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
@@ -6920,7 +6963,7 @@ local function addToggle(page, title, description, key, onChanged)
     round(pill, 11)
     local pillBorder = mk("UIStroke", {Color = P.border, Transparency = 0.62, Thickness = 1}, pill)
     -- Low-cost highlight: a static stroke, not a second animated overlay.
-    local switchHalo = mk("UIStroke", {Color = Color3.fromRGB(117, 216, 224),
+    local switchHalo = mk("UIStroke", {Color = P.accent,
         Transparency = 0.95, Thickness = 2}, pill)
     local knob = mk("Frame", {
         Name = "Knob", Position = UDim2.fromOffset(2, 2),
@@ -7121,11 +7164,11 @@ end
 local function addButton(page, text, description, handler)
     local button = mk("TextButton", {
         BackgroundColor3 = P.tile,
-        Size = UDim2.new(1, 0, 0, 61),
+        Size = UDim2.new(1, 0, 0, 49),
         Text = "", AutoButtonColor = true, BorderSizePixel = 0,
     }, columnFor(page))
     registerWidget(page, button)
-    round(button, 12)
+    round(button, UI_TOKENS.radius.action)
     local buttonBorder = mk("UIStroke", {Color = P.border,
         Transparency = 0.56, Thickness = 1}, button)
     if type(bindHoverStroke) == "function" then
@@ -7133,22 +7176,22 @@ local function addButton(page, text, description, handler)
     end
     mk("Frame", {
         Name = "ActionAccent", BackgroundColor3 = P.accent, BorderSizePixel = 0,
-        BackgroundTransparency = 0.15, Position = UDim2.fromOffset(5, 18),
-        Size = UDim2.fromOffset(3, 25), Active = false,
+        BackgroundTransparency = 0.15, Position = UDim2.fromOffset(4, 13),
+        Size = UDim2.fromOffset(2, 23), Active = false,
     }, button)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(50, 39, 70),
-            Color3.fromRGB(28, 26, 46))}, button)
+        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
+            Color3.fromRGB(26, 26, 30))}, button)
     mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(17, 9), Size = UDim2.new(1, -51, 0, 22),
-        Text = text, Font = Enum.Font.GothamBold, TextSize = 13,
+        Position = UDim2.fromOffset(14, 5), Size = UDim2.new(1, -48, 0, 20),
+        Text = text, Font = Enum.Font.GothamMedium, TextSize = 12,
         TextColor3 = P.text, TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, button)
     mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(17, 36), Size = UDim2.new(1, -51, 0, 16),
+        Position = UDim2.fromOffset(14, 27), Size = UDim2.new(1, -48, 0, 15),
         Text = description, Font = Enum.Font.Gotham, TextSize = 10,
         TextColor3 = P.dim, TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
@@ -7169,44 +7212,44 @@ end
 -- Общий drag-handler работает и с мышью, и с touch; нет RenderStepped у слайдеров.
 local function addSlider(page, title, description, key, minValue, maxValue, step, formatter, onChanged)
     local container = mk("Frame", {
-        Name = key .. "Slider", Size = UDim2.new(1, 0, 0, 92),
+        Name = key .. "Slider", Size = UDim2.new(1, 0, 0, 78),
         BackgroundColor3 = P.tile, BorderSizePixel = 0,
     }, columnFor(page))
     registerWidget(page, container)
-    round(container, 12)
+    round(container, UI_TOKENS.radius.card)
     mk("UIStroke", {Color = P.border, Transparency = 0.56, Thickness = 1}, container)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(44, 37, 64),
-            Color3.fromRGB(28, 27, 46))}, container)
+        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
+            Color3.fromRGB(26, 26, 30))}, container)
     mk("TextLabel", {
-        BackgroundTransparency = 1, Position = UDim2.fromOffset(15, 10),
-        Size = UDim2.new(1, -115, 0, 20), Text = title,
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 7),
+        Size = UDim2.new(1, -111, 0, 20), Text = title,
         TextColor3 = P.text,
-        Font = Enum.Font.GothamBold, TextSize = 13,
+        Font = Enum.Font.GothamMedium, TextSize = 12,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, container)
     local valueLabel = mk("TextLabel", {
-        BackgroundTransparency = 1, Position = UDim2.new(1, -112, 0, 10),
-        Size = UDim2.fromOffset(98, 20),
+        BackgroundTransparency = 1, Position = UDim2.new(1, -107, 0, 7),
+        Size = UDim2.fromOffset(93, 20),
         TextColor3 = P.accent, Font = Enum.Font.Code,
         TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right,
     }, container)
     mk("TextLabel", {
-        BackgroundTransparency = 1, Position = UDim2.fromOffset(15, 35),
-        Size = UDim2.new(1, -30, 0, 16), Text = description,
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 29),
+        Size = UDim2.new(1, -28, 0, 16), Text = description,
         TextColor3 = P.dim, Font = Enum.Font.Gotham,
         TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
     }, container)
     local touchArea = mk("TextButton", {
         Name = "DragArea", BackgroundTransparency = 1, Text = "",
         AutoButtonColor = false,
-        Position = UDim2.fromOffset(10, 52), Size = UDim2.new(1, -20, 0, 32),
+        Position = UDim2.fromOffset(10, 45), Size = UDim2.new(1, -20, 0, 29),
     }, container)
     local track = mk("Frame", {
         Name = "Track", BorderSizePixel = 0,
-        BackgroundColor3 = Color3.fromRGB(66, 60, 90),
-        Position = UDim2.new(0, 6, 0.5, -3),
-        Size = UDim2.new(1, -12, 0, 6),
+        BackgroundColor3 = Color3.fromRGB(64, 64, 71),
+        Position = UDim2.new(0, 6, 0.5, -2),
+        Size = UDim2.new(1, -12, 0, 4),
     }, touchArea)
     round(track, 3)
     local fill = mk("Frame", {
@@ -7215,12 +7258,12 @@ local function addSlider(page, title, description, key, minValue, maxValue, step
     }, track)
     round(fill, 3)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(111, 209, 224),
-            P.accent)}, fill)
+        Color = ColorSequence.new(P.accent,
+            Color3.fromRGB(120, 83, 169))}, fill)
     local thumb = mk("Frame", {
         Name = "Thumb", AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(16, 16),
-        BackgroundColor3 = Color3.fromRGB(248, 243, 255), BorderSizePixel = 0,
+        Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(12, 12),
+        BackgroundColor3 = P.text, BorderSizePixel = 0,
     }, track)
     round(thumb, 8)
     mk("UIStroke", {Color = P.accent, Transparency = 0.25, Thickness = 1}, thumb)
@@ -7283,8 +7326,8 @@ local function addAimModeSelector(page)
     round(container, 10)
     mk("UIStroke", {Color = P.border, Transparency = 0.48, Thickness = 1}, container)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(46, 37, 67),
-            Color3.fromRGB(27, 27, 47))}, container)
+        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
+            Color3.fromRGB(26, 26, 30))}, container)
     mk("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(10, 5), Size = UDim2.new(1, -20, 0, 16),
@@ -7322,7 +7365,7 @@ local function addAimModeSelector(page)
             Name = "Aim_" .. mode.value,
             Size = UDim2.new(1/3, -4, 1, 0),
             Position = UDim2.new((index - 1)/3, 2, 0, 0),
-            BorderSizePixel = 0, BackgroundColor3 = Color3.fromRGB(42, 43, 51),
+            BorderSizePixel = 0, BackgroundColor3 = Color3.fromRGB(35, 35, 40),
             Text = mode.text, Font = Enum.Font.GothamBold, TextSize = 10,
             TextColor3 = P.dim, AutoButtonColor = false,
         }, bar)
@@ -7372,7 +7415,7 @@ local function addAimKeybind(page)
     keybindButton = mk("TextButton", {
         Name = "AssignAimKey", Position = UDim2.fromOffset(10, 43),
         Size = UDim2.new(1, -83, 0, 27),
-        BackgroundColor3 = Color3.fromRGB(42, 43, 51),
+        BackgroundColor3 = Color3.fromRGB(35, 35, 40),
         TextColor3 = P.accent, Font = Enum.Font.GothamBold,
         TextSize = 11, AutoButtonColor = true, Text = "",
     }, container)
@@ -7420,11 +7463,11 @@ local function addChoice(page, label, choices, key, callback)
     local row = mk("Frame", {Name = key .. "Choices", Size = UDim2.new(1, 0, 0, 72),
         BackgroundColor3 = P.tile, BorderSizePixel = 0}, columnFor(page))
     registerWidget(page, row)
-    round(row, 12)
+    round(row, UI_TOKENS.radius.card)
     mk("UIStroke", {Color = P.border, Transparency = 0.56, Thickness = 1}, row)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(44, 36, 62),
-            Color3.fromRGB(28, 27, 46))}, row)
+        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
+            Color3.fromRGB(26, 26, 30))}, row)
     mk("TextLabel", {Text = label, BackgroundTransparency = 1, Font = Enum.Font.GothamMedium,
         TextSize = 12, TextColor3 = P.text,
         Position = UDim2.fromOffset(13, 7), Size = UDim2.new(1, -26, 0, 20),
@@ -9047,7 +9090,7 @@ applyResponsiveLayout()
 local status = mk("TextLabel", {
     Name = "Footer", Position = UDim2.new(0, wideLayout and 207 or 101, 1, -29),
     Size = UDim2.new(1, wideLayout and -220 or -110, 0, 22),
-    BackgroundTransparency = 0.10, BackgroundColor3 = Color3.fromRGB(29, 27, 44),
+    BackgroundTransparency = 0.04, BackgroundColor3 = P.navIdle,
     BorderSizePixel = 0, ZIndex = 4,
     Text = "●  124 VISUALS  /  READY",
     TextSize = 10, Font = Enum.Font.Code,
@@ -9061,6 +9104,9 @@ mk("UIPadding", {PaddingLeft = UDim.new(0, 10),
 mk("UIStroke", {Color = P.border, Transparency = 0.76, Thickness = 1}, status)
 statusMessage = status
 boosterPro.uiFooter = status
+-- Footer is created after the first responsive pass; immediately move it
+-- above the persistent bottom navigation, including on initial Android load.
+applyResponsiveLayout()
 -- Animate actual footer text changes, not a timed notification worker.
 -- Text changes can arrive rapidly; only the latest transition remains active.
 local footerMotion = nil
