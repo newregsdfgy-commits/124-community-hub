@@ -91,6 +91,14 @@ local playerFX = (function()
         end
         return controller.auraEco
     end
+    -- Shared rate setter: no four short-lived tables every Aura tick.
+    -- This preserves the exact numerical rates/rounding of the old budget.
+    local function setAuraRate(emitter, rate, multiplier)
+        if emitter and emitter.Parent then
+            local desired = math.floor(rate * multiplier + 0.5)
+            if emitter.Rate ~= desired then emitter.Rate = desired end
+        end
+    end
     local function updateAuraBudget(strength)
         if not state.playerAuraEnabled then
             controller.lastQuality = "OFF"
@@ -99,17 +107,9 @@ local playerFX = (function()
         local eco = auraUsesEcoBudget()
         local multiplier = eco and 0.42 or 1
         controller.lastQuality = eco and "ECO" or "ULTRA"
-        local rates = {
-            {controller.auraEmitter, 18 + strength * 8},
-            {controller.auraMist, 8 + strength * 4},
-            {controller.auraSparks, 6 + strength * 2},
-        }
-        for _, entry in ipairs(rates) do
-            if entry[1] and entry[1].Parent then
-                local desired = math.floor(entry[2] * multiplier + 0.5)
-                if entry[1].Rate ~= desired then entry[1].Rate = desired end
-            end
-        end
+        setAuraRate(controller.auraEmitter, 18 + strength * 8, multiplier)
+        setAuraRate(controller.auraMist, 8 + strength * 4, multiplier)
+        setAuraRate(controller.auraSparks, 6 + strength * 2, multiplier)
     end
     local function applyAuraPulse()
         local pulse = state.playerGlowPulse
