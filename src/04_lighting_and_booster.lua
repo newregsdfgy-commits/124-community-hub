@@ -680,6 +680,8 @@ end
 -- A single owner drains all character restorations in small, nonblocking slices.
 -- This matters on accessory-heavy respawns/StreamingEnabled bursts.
 boosterPro.protectedRestoreQueue = {}
+boosterPro.protectedRestoreHead = 1
+boosterPro.protectedRestoreTail = 0
 boosterPro.protectedRestoreSeen = setmetatable({}, {__mode = "k"})
 boosterPro.protectedRestoreRunning = false
 function boosterPro.restoreProtectedTree(character)
@@ -687,14 +689,21 @@ function boosterPro.restoreProtectedTree(character)
     if boosterPro.protectedRestoreSeen[character] then return end
     boosterPro.protectedRestoreSeen[character] = true
     local queue = boosterPro.protectedRestoreQueue
-    queue[#queue + 1] = character
+    local nextTail = boosterPro.protectedRestoreTail + 1
+    queue[nextTail] = character
+    boosterPro.protectedRestoreTail = nextTail
     if boosterPro.protectedRestoreRunning then return end
     boosterPro.protectedRestoreRunning = true
     task.spawn(function()
         boosterPro.workers.avatar = boosterPro.workers.avatar + 1
         local ok, err = pcall(function()
-            while alive and #queue > 0 do
-                local current = table.remove(queue, 1)
+            -- FIFO with indexed consumption: avoid O(queue-size) shifting
+            -- on every restored avatar when many characters stream at once.
+            while alive and boosterPro.protectedRestoreHead <= boosterPro.protectedRestoreTail do
+                local index = boosterPro.protectedRestoreHead
+                local current = queue[index]
+                queue[index] = nil -- Release processed Instance immediately.
+                boosterPro.protectedRestoreHead = index + 1
                 if current then
                     local stack = {current}
                     local count, sliceStart = 0, os.clock()
@@ -716,11 +725,25 @@ function boosterPro.restoreProtectedTree(character)
                     end
                     boosterPro.protectedRestoreSeen[current] = nil
                 end
+                -- Rebase only when backlog is small; at most 128 copies at
+                -- once and no unbounded tombstone accumulation over a long run.
+                local head = boosterPro.protectedRestoreHead
+                local tail = boosterPro.protectedRestoreTail
+                local remaining = tail - head + 1
+                if head >= 256 and remaining <= 128 then
+                    for i = 1, remaining do
+                        queue[i] = queue[head + i - 1]
+                        queue[head + i - 1] = nil
+                    end
+                    boosterPro.protectedRestoreHead = 1
+                    boosterPro.protectedRestoreTail = remaining
+                end
             end
         end)
         -- Unexpected failures cannot leave the queue permanently latched.
         -- Unrestored snapshots remain in savedGraphics for normal retry.
         table.clear(queue)
+        boosterPro.protectedRestoreHead, boosterPro.protectedRestoreTail = 1, 0
         table.clear(boosterPro.protectedRestoreSeen)
         boosterPro.protectedRestoreRunning = false
         boosterPro.workers.avatar = math.max(0, boosterPro.workers.avatar - 1)
