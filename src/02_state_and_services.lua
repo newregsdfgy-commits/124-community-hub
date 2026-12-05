@@ -199,9 +199,11 @@ function perfCounters.cpu.instrument(name, fn)
     return function(...)
         if not state.moduleCpuMonitor then return fn(...) end
         local start = os.clock()
-        local a,b,c = fn(...)
+        -- Учитываем время обработчика даже при исключении, затем возвращаем ошибку.
+        local ok, a, b, c = pcall(fn, ...)
         perfCounters.cpu.record(name, (os.clock() - start) * 1000)
-        return a,b,c
+        if not ok then error(a, 0) end
+        return a, b, c
     end
 end
 function perfCounters.cpu.summary()
