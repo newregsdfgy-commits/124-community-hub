@@ -5,7 +5,7 @@ const fs=require("node:fs");
 const gui=fs.readFileSync("src/06_gui_runtime.lua","utf8");
 const controls=fs.readFileSync("src/08_ui_controls.lua","utf8");
 test("Nocturne 5.0 has compact graphite chrome, brand, bottom nav and active strokes",()=>{
- assert.match(gui,/Nocturne UI 5\.0/);
+ assert.match(gui,/Nocturne UI 5\.1/);
  assert.match(gui,/Name = "NocturneSignature"/);
  assert.match(gui,/Name = "BrandFacet"/);
  assert.match(gui,/Text = "NOCTURNE"/);
