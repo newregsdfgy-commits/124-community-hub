@@ -1210,12 +1210,10 @@ task.spawn(function()
                 boosterPro.queueCount = boosterPro.queueCount - 1
                 if obj then
                     boosterPro.queuedSeen[obj] = nil
-                    if not boosterPro.queuedProcessed[obj] then
-                        -- Сбой одного streamed Instance не должен убивать
-                        -- единственный FIFO worker до следующего запуска.
-                        local processedOK, processErr = pcall(function()
-                            if obj.Parent then optimizeObject(obj) end
-                        end)
+                    if not boosterPro.queuedProcessed[obj] and obj.Parent then
+                        -- Защищаем отдельную запись без создания замыкания
+                        -- на каждом streamed Instance (меньше GC-нагрузка).
+                        local processedOK, processErr = pcall(optimizeObject, obj)
                         if not processedOK then
                             -- Существующий bounded repair подхватит пропуск
                             -- после затишья в StreamingEnabled.
