@@ -1,3 +1,17 @@
+# RV_STATE — 2026-12-05 / v1.6.2 DOUBLE AUDIT
+
+- Source base: `e179305bd236b65aa3429b625957c14fcea4a268`. Backup: `backup-v1.6.2-pre-double-audit-20261205`. Work branch: `v1.6.2-esp-aim-stability-test`.
+- Independent passes: architecture/lifecycle/performance, then cross-module state and CI coverage. Full details: `AUDIT_DOUBLE_v1.6.2.md`.
+- Confirmed source issue A-01: initial Noclip descendant processing synchronous and unbounded. Fixed with 24-node/0.5ms slices, event-first hookup and revision cancellation on unload/respawn/OFF.
+- Confirmed issue A-03: CPU monitoring omitted failed callbacks. Fixed with protected call, elapsed record, and rethrow.
+- Probable only: repeated passive collision scans under heavy avatars. No speculative edit; requires Roblox MicroProfiler baseline.
+- Modified source: `src/00_config.lua`, `src/02_state_and_services.lua`, `src/08_ui_controls.lua`. Bundles `Hub.lua` / `Visuals.lua` are exact ordered concatenation of all 12 source files.
+- Tests: `tests/DoubleAudit162.test.cjs`, `tests/build-double-audit-runtime.cjs`, current `v162` workflow extended.
+- Real Roblox/Android FPS and soak test: **NOT RUN**. CI result after changes: see GitHub Actions for latest commit.
+- No edits to `main`, launcher URL, Android geometry, Aim or ESP behavior.
+
+---
+
 # RV_STATE — v1.5.9 editable ESP ranges (2026-11-15)
 
 - Branch `v1.5.9-esp-independent-range-controls-test` from v1.5.8 `cf6722be1561db3790ba6462fb81626f1681d18e`.
