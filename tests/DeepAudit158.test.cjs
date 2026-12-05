@@ -23,13 +23,16 @@ test("ESP camera-motion boost cannot override long-distance AUTO budgets",()=>{
 });
 test("Noclip part failures are isolated and retry readback recognizes post-write throws",()=>{
  assert.match(movement,/function movement\.recordPart\(obj\)/);
- assert.match(movement,/local readOK, collides = pcall\(function\(\) return obj\.CanCollide end\)/);
- assert.match(movement,/pcall\(function\(\) obj\.CanCollide = false end\)/);
+ assert.match(movement,/function movement\.readCollision\(obj\) return obj\.CanCollide end/);
+ assert.match(movement,/local readOK, collides = pcall\(movement\.readCollision, obj\)/);
+ assert.match(movement,/function movement\.disableCollision\(obj\) obj\.CanCollide = false end/);
+ assert.match(movement,/pcall\(movement\.disableCollision, obj\)/);
  assert.match(movement,/return checked and after == false/);
  assert.match(movement,/movement\.collisionOriginals\[obj\] = collides/);
  assert.match(movement,/movement\.recordPart\(part\)/);
  assert.match(movement,/movement\.collisionOriginals\[part\] = nil/);
- assert.match(movement,/local existsOK, exists = pcall\(function\(\) return part\.Parent ~= nil end\)/);
+ assert.match(movement,/function movement\.hasParent\(obj\) return obj\.Parent ~= nil end/);
+ assert.match(movement,/local existsOK, exists = pcall\(movement\.hasParent, part\)/);
 });
 test("Movement cleanup, speed, fly and pending snapshots remain implemented",()=>{
  for(const key of ["movement.restoreCollision","movement.restoreSpeed","movement.restoreFly",
