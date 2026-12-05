@@ -48,7 +48,7 @@
 
 - Сопоставление всех 12 модулей с `Hub.lua` и `Visuals.lua`: **совпадают байт-в-байт** (482906 символов на entrypoint).
 - Базовый CI до изменений: два workflow SUCCESS на `e179305`.
-- CI после изменений: итог нужно проверить по новому head SHA, пока он не зафиксирован в этой записи.
+- **Подтверждённый финальный CI PASS:** коммит `3e327cec241643b39ed27c0eee8d9816a1634260`, workflow `124 Visuals release integrity` [#47475744309](https://github.com/newregsdfgy-commits/124-community-hub/actions/runs/47475744309) SUCCESS; полный `v1.6.2 ESP visibility AIM and weapon stability` [#47475744294](https://github.com/newregsdfgy-commits/124-community-hub/actions/runs/47475744294) SUCCESS. 91/91 статических проверок, 208/208 Node-тестов, Luau parse/binary compile трёх точек входа и source-extracted Luau callback integration, включая Noclip/CPU регрессию. Первый полный workflow #47475587853 завершился FAILURE из-за отсутствующего поля `noclipScanRevision=0` в устаревшем Movement148 test mock; test mock исправлен в коммите `3e327cec`, повторный прогон SUCCESS. Это не было ошибкой рабочего кода.
 - Не выполнены: реальный Roblox/Android, визуальный QA, длительный soak, MicroProfiler, замеры до/после FPS и проверка разных физических аватаров.
 - Поведение: первые части обрабатываются немедленно; остальные могут получить CanCollide=false в последующие кадры. Это осознанный компромисс, требующий ручной проверки.
 - Оставшийся риск: повторный полный обход `collisionOriginals` в passive maintenance; без измерений не переписываем.
