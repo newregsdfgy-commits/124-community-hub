@@ -1403,6 +1403,7 @@ cleanup = function(safeStop)
     captureAimKey = false
     boosterRevision = boosterRevision + 1
     table.clear(boosterPro.protectedRestoreQueue)
+    boosterPro.protectedRestoreHead, boosterPro.protectedRestoreTail = 1, 0
     table.clear(boosterPro.protectedRestoreSeen)
 
     -- Player FX owns only our local objects; restore Fog before recovery checks.
