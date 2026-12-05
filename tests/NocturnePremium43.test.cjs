@@ -16,7 +16,7 @@ test("save lifecycle is initialized and debounce remains single-worker",()=>{
  assert.match(save,/dirtyToken = dirtyToken \+ 1[\s\S]*?saveLastRequested = nil/);
 });
 test("Premium Dark design tokens and static beveled depth are present",()=>{
- assert.match(gui,/Nocturne UI 5\.1 \/ Zenin-reference geometry/);
+ assert.match(gui,/Nocturne UI 5\.1 \/ screenshot QA/);
  assert.match(gui,/local UI_TOKENS = \{/);
  assert.match(gui,/radius = \{panel = 11, surface = 10, card = 8/);
  assert.match(gui,/motion = \{open = 0\.22, tab = 0\.18, toggle = 0\.14, hover = 0\.12/);
