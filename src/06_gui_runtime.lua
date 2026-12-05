@@ -1771,107 +1771,83 @@ local function registerWidget(page, widget)
     return widget
 end
 local sliderDrag = nil -- Cancel an active thumb gesture when viewport changes.
+-- Compact horizontal reference on PC; portrait switches only the CONTENT to
+-- one column. The bottom navigation remains available and swipeable on touch.
 local function applyResponsiveLayout()
     sliderDrag = nil
     local view = Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or viewport
     local width, height, wide, baseScale = windowMetrics(view)
-    -- Responsive transitions must cancel the previous animation before
-    -- replacing its base scale; otherwise menu can leave the viewport.
     if panelTween then panelTween:Cancel(); panelTween = nil end
     uiBaseScale = baseScale
     panelScale.Scale = uiBaseScale
     panel.Size = UDim2.fromOffset(width, height)
     panel.Position = boosterPro.clampWindowPosition(panel.Position, panel.Size, panel.AnchorPoint)
     if boosterPro.floatingButton then
-        boosterPro.floatingButton.Position = boosterPro.clampWindowPosition(boosterPro.floatingButton.Position,
-            boosterPro.floatingButton.Size, boosterPro.floatingButton.AnchorPoint)
+        boosterPro.floatingButton.Position =
+            boosterPro.clampWindowPosition(boosterPro.floatingButton.Position,
+                boosterPro.floatingButton.Size, boosterPro.floatingButton.AnchorPoint)
     end
     wideLayout = wide
-    -- Compact touch sidebar: prioritize readable content and actual tap areas.
-    -- No global scale on small phones; navigation remains scrollable.
-    local sidebarWidth = wide and (width >= 900 and 184 or 156)
-        or (width < 340 and 68 or width < 430 and 78 or 94)
-    local contentX = sidebarWidth + (wide and 11 or 9)
-    local contentRight = wide and 13 or 9
-    contentPlate.Position = UDim2.fromOffset(contentX, 81)
-    contentPlate.Size = UDim2.new(1, -contentX - contentRight, 1, wide and -121 or -120)
-    -- On very short displays, keep the footer outside the scrollable content.
+    local navHeight = height < 340 and 48 or 54
+    local top = 60
+    local contentX, contentRight = 13, 13
+    local bottom = navHeight + 34
+    contentPlate.Position = UDim2.fromOffset(contentX, top)
+    contentPlate.Size = UDim2.new(1, -contentX - contentRight, 1, -top - bottom)
     contentPlate.ClipsDescendants = true
-    pageHeader.Visible, pageSubHeader.Visible = wide and width >= 850,
-        wide and width >= 850
-    -- Единая шапка 76px не перекрывается навигацией.
-    local sidebarHeader = 76
-    local compactShort = not wide and height < 320
-    local navTop = wide and 31 or (compactShort and 26 or 29)
-    local bottomReserve = wide and 39 or (height < 300 and 9 or 53)
-    local buttonHeight = wide and 49 or 44 -- Keep 5 tabs within ordinary desktop height.
-    tabs.Position = UDim2.fromOffset(0, sidebarHeader)
-    tabs.Size = UDim2.new(0, sidebarWidth, 1, -sidebarHeader)
-    navSlots.Position = UDim2.fromOffset(0, navTop)
-    navOverline.Visible = not compactShort
-    navOverline.Text = sidebarWidth < 108 and "МЕНЮ" or "НАВИГАЦИЯ"
-    navOverline.TextSize = sidebarWidth < 108 and 9 or 10
+    -- Header: logo, current page, settings/minimize/close; never overlay content.
+    pageHeader.Visible = width >= 610
+    pageSubHeader.Visible = false
+    pageHeader.Position = UDim2.new(0.42, 0, 0, 13)
+    pageHeader.Size = UDim2.new(0.29, 0, 0, 23)
+    tabs.Position = UDim2.new(0, 0, 1, -navHeight)
+    tabs.Size = UDim2.new(1, 0, 0, navHeight)
+    navOverline.Visible = false
     if boosterPro.dashboard and boosterPro.dashboard.sidebarStatus then
-        local conn = boosterPro.dashboard.sidebarStatus
-        conn.Text = sidebarWidth < 108 and "●" or "●  CLIENT ONLINE"
-        conn.Position = UDim2.new(0, sidebarWidth < 108 and 19 or 14, 1, -38)
-        conn.Size = UDim2.new(1, -20, 0, 21)
-        conn.TextSize = sidebarWidth < 108 and 17 or 10
-        conn.Visible = height >= 310
+        boosterPro.dashboard.sidebarStatus.Visible = false
     end
-    navSlots.Size = UDim2.new(1, 0, 0,
-        math.max(0, height - sidebarHeader - navTop - bottomReserve))
-    navigationLayout.FillDirection = Enum.FillDirection.Vertical
-    navigationLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-    navigationLayout.VerticalAlignment = Enum.VerticalAlignment.Top
-    navigationLayout.Padding = UDim.new(0, wide and 6 or (compactShort and 3 or 5))
+    navSlots.Position = UDim2.fromOffset(8, 5)
+    navSlots.Size = UDim2.new(1, -16, 1, -10)
+    navigationLayout.FillDirection = Enum.FillDirection.Horizontal
+    navigationLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+    navigationLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+    navigationLayout.Padding = UDim.new(0, 6)
+    local buttonWidth = math.clamp(math.floor((width - 48 - 4 * 6) / 5), 92, 152)
+    navSlots.CanvasSize = UDim2.fromOffset(buttonWidth * 5 + 6 * 4 + 16, 0)
     for _, nav in ipairs(navigation) do
         local button = tabButtons[nav.key]
-        if wide then
-            button.Size = UDim2.new(1, -6, 0, buttonHeight)
-            button.Text = "  " .. nav.symbol .. "    " .. nav.label
-            button.TextSize = 13
-            button.TextXAlignment = Enum.TextXAlignment.Left
-        else
-            button.Size = UDim2.new(1, -4, 0, buttonHeight)
-            local short = nav.key == "MEMORY" and "MEM"
-                or nav.key == "MISC" and "SET" or nav.key
-            button.Text = nav.symbol .. "  " .. short
-            button.TextSize = compactShort and 9 or 11
-            button.TextXAlignment = Enum.TextXAlignment.Center
-        end
-        tabUnderline[nav.key].Position = UDim2.fromOffset(0, 5)
-        tabUnderline[nav.key].Size = UDim2.new(0, 3, 1, -10)
+        button.Size = UDim2.fromOffset(buttonWidth, navHeight - 14)
+        local short = nav.key == "MEMORY" and "Memory"
+            or nav.key == "MISC" and "Misc"
+            or nav.label
+        button.Text = "       " .. short
+        button.TextSize = buttonWidth < 108 and 10 or 12
+        button.TextXAlignment = Enum.TextXAlignment.Left
+        tabUnderline[nav.key].AnchorPoint = Vector2.new(0.5, 1)
+        tabUnderline[nav.key].Position = UDim2.new(0.5, 0, 1, -1)
+        tabUnderline[nav.key].Size = UDim2.fromOffset(
+            math.min(47, buttonWidth - 28), 2)
     end
     for _, page in pairs(pages) do
-        if wide then
-            page.Position = UDim2.fromOffset(contentX, 81)
-            page.Size = UDim2.new(1, -contentX - contentRight, 1, -121)
-        else
-            page.Position = UDim2.fromOffset(contentX, 81)
-            page.Size = UDim2.new(1, -contentX - contentRight, 1, -120)
-        end
+        page.Position = UDim2.fromOffset(contentX, top + 2)
+        page.Size = UDim2.new(1, -contentX - contentRight, 1, -top - bottom - 4)
         page.ClipsDescendants = true
         local info = pageColumns[page]
         if info then
-            -- Zenin-style two columns on wide devices; same widgets and handlers.
-            -- Two columns need genuinely usable width (labels, sliders and
-            -- switches cannot fit in an arbitrary 250px half-column).
-            local singleColumn = (not wide) or page == pages.ESP
-                or (width - contentX - contentRight < 720)
+            local singleColumn = not wide
+                or width - contentX - contentRight < 710
             if singleColumn then
-                info.left.Position = UDim2.fromScale(0, 0)
+                info.left.Position = UDim2.fromOffset(0, 0)
                 info.left.Size = UDim2.fromScale(1, 1)
                 info.right.Visible = false
             else
                 info.left.Position = UDim2.fromOffset(0, 0)
-                info.left.Size = UDim2.new(0.5, -5, 1, 0)
-                info.right.Position = UDim2.new(0.5, 5, 0, 0)
-                info.right.Size = UDim2.new(0.5, -5, 1, 0)
+                info.left.Size = UDim2.new(0.5, -6, 1, 0)
+                info.right.Position = UDim2.new(0.5, 6, 0, 0)
+                info.right.Size = UDim2.new(0.5, -6, 1, 0)
                 info.right.Visible = true
             end
-            -- Reserve a fixed, non-scrollable AIM control strip above
-            -- both ScrollingFrames. Otherwise it would cover the old toggle.
+            -- Existing AIM HUD strip is fixed above both scroll areas.
             if page == pages.AIM then
                 local reserved = 52
                 for _, scroll in ipairs({info.left, info.right}) do
@@ -1889,25 +1865,23 @@ local function applyResponsiveLayout()
     end
     if boosterPro.dashboard then boosterPro.dashboard.layout(wide) end
     if boosterPro.uiFooter and boosterPro.uiFooter.Parent then
-        boosterPro.uiFooter.Position = UDim2.new(0, contentX, 1, -29)
-        boosterPro.uiFooter.Size = UDim2.new(1, -contentX - contentRight, 0, 22)
+        boosterPro.uiFooter.Position = UDim2.new(0, 14, 1, -navHeight - 28)
+        boosterPro.uiFooter.Size = UDim2.new(1, -28, 0, 21)
     end
     local brandTitle = bar:FindFirstChild("BrandTitle")
     local brandCaption = bar:FindFirstChild("BrandCaption")
     if brandTitle then
-        brandTitle.Position = UDim2.fromOffset(66, 14)
-        brandTitle.Size = UDim2.fromOffset(wide and 150 or math.max(60, math.min(155, width - 190)), 23)
-        brandTitle.TextSize = width < 340 and 12 or 16
-        -- On extremely narrow viewports the 42px Roblox window controls win.
-        brandTitle.Visible = width >= 280
+        brandTitle.Position = UDim2.fromOffset(54, 7)
+        brandTitle.Size = UDim2.fromOffset(width < 330 and 110 or 160, 22)
+        brandTitle.TextSize = width < 330 and 13 or 15
+        brandTitle.Visible = true
     end
     if brandCaption then
-        brandCaption.Position = UDim2.fromOffset(67, 38)
-        brandCaption.Size = UDim2.fromOffset(math.max(60, math.min(155, width - 190)), 16)
-        brandCaption.Visible = width >= 390
+        brandCaption.Position = UDim2.fromOffset(54, 27)
+        brandCaption.Size = UDim2.fromOffset(166, 15)
+        brandCaption.Visible = width >= 350
     end
 end
-
 -- Fixed page metadata belongs to the UI lifetime, not every tab press.
 -- Avoid two transient dictionary allocations on each navigation event.
 local pageTitles = {HOME = "Dashboard", ESP = "Visuals", AIM = "Aim",
