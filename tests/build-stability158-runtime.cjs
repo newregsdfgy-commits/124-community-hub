@@ -8,7 +8,7 @@ function between(src,start,stop,from=0){
  assert.ok(a>=0&&b>a,"Failed to extract production code: "+start);
  return src.slice(a,b);
 }
-const record=between(movement,"function movement.recordPart(obj)","function movement.startNoclip(character)");
+const record=between(movement,"function movement.readCollision(obj)","function movement.startNoclip(character)");
 const stepFrom=movement.indexOf("function movement.step()");
 const partLoop=between(movement,
   "            for part in pairs(movement.collisionOriginals) do",
