@@ -4,8 +4,10 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const code=fs.readFileSync("src/06_gui_runtime.lua","utf8");
 const overlay=code.slice(code.indexOf("-- Glow lifecycle:"),code.indexOf('local emblem = mk("TextButton", {',code.indexOf("-- Glow lifecycle:")));
-test("Nocturne breathing glow uses bounded engine-owned looping tweens, not per-frame hooks",()=>{
- assert.match(code,/Nocturne UI 4\.3/);
+test("Nocturne 5.0 defaults decorative glow off but keeps bounded optional tween owner",()=>{
+ assert.match(code,/glow = \{enabled = false/);
+ assert.match(overlay,/or not UI_TOKENS\.glow\.enabled then/);
+ assert.match(code,/Nocturne UI 5\.0/);
  assert.match(code,/Name = "VioletAura"/);
  assert.match(code,/Name = "VioletAuraCore"/);
  assert.match(code,/Name = "NocturneSignature"/);
