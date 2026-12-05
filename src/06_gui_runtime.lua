@@ -1162,6 +1162,15 @@ mk("UIGradient", {
         NumberSequenceKeypoint.new(1, 0.39),
     }),
 }, plateShine)
+-- A faint central separator replaces the two purple scrollbar rails in the
+-- previous screenshot. Hide it on compact one-column layouts.
+local columnDivider = mk("Frame", {
+    Name = "ColumnDivider", BackgroundColor3 = P.border,
+    BackgroundTransparency = 0.58, BorderSizePixel = 0,
+    Position = UDim2.new(0.5, 0, 0, 12),
+    Size = UDim2.new(0, 1, 1, -24),
+    Active = false, Visible = false,
+}, contentPlate)
 
 -- Zenin reference: navigation is a persistent compact BOTTOM strip;
 -- existing pages and their callbacks retain their original identities.
@@ -1868,10 +1877,11 @@ local function applyResponsiveLayout()
                 boosterPro.floatingButton.Size, boosterPro.floatingButton.AnchorPoint)
     end
     wideLayout = wide
+    columnDivider.Visible = wide and width - 26 >= 710
     local navHeight = height < 340 and 48 or 54
     local top = 60
     local contentX, contentRight = 13, 13
-    local bottom = navHeight + 34
+    local bottom = navHeight + 30
     contentPlate.Position = UDim2.fromOffset(contentX, top)
     contentPlate.Size = UDim2.new(1, -contentX - contentRight, 1, -top - bottom)
     contentPlate.ClipsDescendants = true
@@ -1948,8 +1958,8 @@ local function applyResponsiveLayout()
     end
     if boosterPro.dashboard then boosterPro.dashboard.layout(wide) end
     if boosterPro.uiFooter and boosterPro.uiFooter.Parent then
-        boosterPro.uiFooter.Position = UDim2.new(0, 14, 1, -navHeight - 28)
-        boosterPro.uiFooter.Size = UDim2.new(1, -28, 0, 21)
+        boosterPro.uiFooter.Position = UDim2.new(0, 18, 1, -navHeight - 24)
+        boosterPro.uiFooter.Size = UDim2.new(1, -36, 0, 18)
     end
     local brandTitle = bar:FindFirstChild("BrandTitle")
     local brandCaption = bar:FindFirstChild("BrandCaption")
