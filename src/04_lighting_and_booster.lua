@@ -364,6 +364,16 @@ local graphicsWater = {WaterWaveSize = 0, WaterWaveSpeed = 0, WaterReflectance =
 local graphicsAtmosphere = {Density = 0, Haze = 0, Glare = 0, Offset = 0}
 local graphicsClouds = {Cover = 0, Density = 0}
 
+-- Shared protected accessors: avoid allocating three capturing closures per
+-- changed property during a large WHITE/ULTRA Workspace pass.
+-- pcall continues to isolate denied writes and post-mutation exceptions.
+local function readGraphicsProperty(obj, key)
+    return obj[key]
+end
+local function writeGraphicsProperty(obj, key, value)
+    obj[key] = value
+end
+
 local function graphicsProperty(obj)
     local level = state.boosterMode
     -- BALANCED не должен менять десятки тысяч BasePart ради одного тумблера.
@@ -450,10 +460,10 @@ local function optimizeObject(obj, alreadyScreened)
         end
     end
     for key, target in pairs(desired) do
-        local read, current = pcall(function() return obj[key] end)
+        local read, current = pcall(readGraphicsProperty, obj, key)
         if read and current ~= target then
-            local wrote = pcall(function() obj[key] = target end)
-            local checked, applied = pcall(function() return obj[key] end)
+            local wrote = pcall(writeGraphicsProperty, obj, key, target)
+            local checked, applied = pcall(readGraphicsProperty, obj, key)
             -- A successful setter may be ignored or clamp the target. Never
             -- pretend the property changed and then lose its real baseline.
             if checked and applied ~= current then
