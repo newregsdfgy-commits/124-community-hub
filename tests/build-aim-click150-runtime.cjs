@@ -53,6 +53,7 @@ local TweenService={Create=function(_,obj,info,goal)
     end,Cancel=function()end}
 end}
 local P={accent={},off={},border={},text={},tile={}}
+local UI_TOKENS={radius={card=8,action=8}}
 local function round()end
 local pages={AIM={Visible=true},PLAYER={Visible=true}}
 local gui={Enabled=true}
