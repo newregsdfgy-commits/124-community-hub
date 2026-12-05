@@ -1,3 +1,16 @@
+# RV_STATE — 2026-12-06 / NOCTURNE UI 5.0 ZENIN-REFERENCE OVERHAUL
+
+- Directly updated the existing `src/06_gui_runtime.lua` shell/navigation/desktop+mobile layout, `src/08_ui_controls.lua` visual control geometry, and `src/09_misc_and_diagnostics.lua` status-footer placement. Rebuilt `Hub.lua` and `Visuals.lua` from all 12 modules, byte-identical.
+- Reference: user's Zenin screenshot — compact horizontal dark window, centered active page title, **fixed bottom horizontal navigation with five original pages**, two independently scrolled columns where width permits, responsive one-column on narrow phone; graphite `P` palette / Nocturne purple accent; minimal header with functional Settings/Minimize/Close and vector nav icons.
+- Dashboard accessible via brand `N` button; existing AIM/ESP/Player/Misc/Memory control callbacks, player settings persistence, PC/touch gesture handling and game logic retained.
+- Ambient four-loop decorative glow disabled by default, cleanup and reduced motion preserved. No new RenderStepped/Heartbeat UI work.
+- **Verified game-code commit `90201b92001ffc1ffa4584b95910a6f145df12e6`**: [release #47571672407](https://github.com/newregsdfgy-commits/124-community-hub/actions/runs/47571672407) SUCCESS (91/91), [full #47571672412](https://github.com/newregsdfgy-commits/124-community-hub/actions/runs/47571672412) SUCCESS (215/215 Node, Luau parse/binary compile `Start.lua`/`Hub.lua`/`Visuals.lua` and all source-extracted executable test suites incl Nocturne nav/glow/12 layout screens/PC+touch input).
+- Base `9886cca7d324a8108afa642390316f1c5a415097`, rollback branch `backup-v162-pre-zenin-ui-20261206`. `main` unchanged, active branch `v1.6.2-esp-aim-stability-test`.
+- Complete change log `NOCTURNE_UI_5_0_ZENIN.md`. **Real visual screenshot comparison in Roblox Studio, Android device QA, native GUI output and FPS performance are NOT TESTED**. No pixel-perfect claims.
+- Launch: `loadstring(game:HttpGet("https://raw.githubusercontent.com/newregsdfgy-commits/124-community-hub/v1.6.2-esp-aim-stability-test/Start.lua"))()`.
+
+---
+
 # RV_STATE — 2026-12-05 / ULTRA PERFORMANCE FIX C (confirmed items)
 
 - Before-fix code `e0ddcd0446bcaf3efaa4de615374e471a2a3f723`, rollback `backup-v162-pre-perf-fix-c-20261205`.
