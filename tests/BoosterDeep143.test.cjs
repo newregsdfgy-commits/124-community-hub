@@ -111,7 +111,7 @@ test("GUI retains FPS Booster modes and non-Booster features",()=>{
     for(const token of ['"FPS Booster Pro"','{value = "BALANCED"', 
         '{value = "WHITE"','{value = "ULTRA"',
         "local playerFX = (function()", "local function refreshESP()",
-        "function controller.restoreSpread()", "NOCTURNE  /  v"])
+        "function controller.restoreSpread()", "124 VISUALS  /  v"])
         assert.ok(release.includes(token),token);
 });
 test("new executable fault injection harness isolates source functions",()=>{
