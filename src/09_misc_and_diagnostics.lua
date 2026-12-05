@@ -269,18 +269,18 @@ applyResponsiveLayout()
 local status = mk("TextLabel", {
     Name = "Footer", Position = UDim2.new(0, wideLayout and 207 or 101, 1, -29),
     Size = UDim2.new(1, wideLayout and -220 or -110, 0, 22),
-    BackgroundTransparency = 0.04, BackgroundColor3 = P.navIdle,
+    BackgroundTransparency = 1, BackgroundColor3 = P.navIdle,
     BorderSizePixel = 0, ZIndex = 4,
     Text = "●  124 VISUALS  /  READY",
-    TextSize = 10, Font = Enum.Font.Code,
-    TextColor3 = P.dim,
+    TextSize = 10, Font = Enum.Font.GothamMedium,
+    TextColor3 = P.muted,
     TextXAlignment = Enum.TextXAlignment.Left,
     TextTruncate = Enum.TextTruncate.AtEnd,
 }, panel)
 round(status, 6)
 mk("UIPadding", {PaddingLeft = UDim.new(0, 10),
     PaddingRight = UDim.new(0, 7)}, status)
-mk("UIStroke", {Color = P.border, Transparency = 0.76, Thickness = 1}, status)
+mk("UIStroke", {Color = P.border, Transparency = 1, Thickness = 1}, status)
 statusMessage = status
 boosterPro.uiFooter = status
 -- Footer is created after the first responsive pass; immediately move it
