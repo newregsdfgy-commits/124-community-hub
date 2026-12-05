@@ -22,7 +22,7 @@ local function addSection(page, title, subtitle)
         Size = UDim2.fromOffset(3, hero and 17 or 15)}, container)
     round(sectionBar, 2)
     mk("UIGradient", {Rotation = 90,
-        Color = ColorSequence.new(Color3.fromRGB(117, 216, 224),
+        Color = ColorSequence.new(P.accent,
             P.accent)}, sectionBar)
     mk("TextLabel", {
         BackgroundTransparency = 1,
@@ -60,7 +60,7 @@ local function addToggle(page, title, description, key, onChanged)
     }, row)
     round(activeAccent, 2)
     mk("UIGradient", {Rotation = 90,
-        Color = ColorSequence.new(Color3.fromRGB(117, 216, 224),
+        Color = ColorSequence.new(P.accent,
             P.accent)}, activeAccent)
     mk("UIGradient", {Rotation = 0,
         Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
@@ -88,7 +88,7 @@ local function addToggle(page, title, description, key, onChanged)
     round(pill, 11)
     local pillBorder = mk("UIStroke", {Color = P.border, Transparency = 0.62, Thickness = 1}, pill)
     -- Low-cost highlight: a static stroke, not a second animated overlay.
-    local switchHalo = mk("UIStroke", {Color = Color3.fromRGB(117, 216, 224),
+    local switchHalo = mk("UIStroke", {Color = P.accent,
         Transparency = 0.95, Thickness = 2}, pill)
     local knob = mk("Frame", {
         Name = "Knob", Position = UDim2.fromOffset(2, 2),
@@ -451,8 +451,8 @@ local function addAimModeSelector(page)
     round(container, 10)
     mk("UIStroke", {Color = P.border, Transparency = 0.48, Thickness = 1}, container)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(46, 37, 67),
-            Color3.fromRGB(27, 27, 47))}, container)
+        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
+            Color3.fromRGB(26, 26, 30))}, container)
     mk("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(10, 5), Size = UDim2.new(1, -20, 0, 16),
@@ -490,7 +490,7 @@ local function addAimModeSelector(page)
             Name = "Aim_" .. mode.value,
             Size = UDim2.new(1/3, -4, 1, 0),
             Position = UDim2.new((index - 1)/3, 2, 0, 0),
-            BorderSizePixel = 0, BackgroundColor3 = Color3.fromRGB(42, 43, 51),
+            BorderSizePixel = 0, BackgroundColor3 = Color3.fromRGB(35, 35, 40),
             Text = mode.text, Font = Enum.Font.GothamBold, TextSize = 10,
             TextColor3 = P.dim, AutoButtonColor = false,
         }, bar)
@@ -540,7 +540,7 @@ local function addAimKeybind(page)
     keybindButton = mk("TextButton", {
         Name = "AssignAimKey", Position = UDim2.fromOffset(10, 43),
         Size = UDim2.new(1, -83, 0, 27),
-        BackgroundColor3 = Color3.fromRGB(42, 43, 51),
+        BackgroundColor3 = Color3.fromRGB(35, 35, 40),
         TextColor3 = P.accent, Font = Enum.Font.GothamBold,
         TextSize = 11, AutoButtonColor = true, Text = "",
     }, container)
@@ -591,8 +591,8 @@ local function addChoice(page, label, choices, key, callback)
     round(row, UI_TOKENS.radius.card)
     mk("UIStroke", {Color = P.border, Transparency = 0.56, Thickness = 1}, row)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(44, 36, 62),
-            Color3.fromRGB(28, 27, 46))}, row)
+        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
+            Color3.fromRGB(26, 26, 30))}, row)
     mk("TextLabel", {Text = label, BackgroundTransparency = 1, Font = Enum.Font.GothamMedium,
         TextSize = 12, TextColor3 = P.text,
         Position = UDim2.fromOffset(13, 7), Size = UDim2.new(1, -26, 0, 20),
