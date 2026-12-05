@@ -777,71 +777,61 @@ local function uiSafeView(raw)
     return raw
 end
 local TweenService = game:GetService("TweenService")
--- Nocturne UI 4.3 Premium Dark Edition: coherent design tokens, accessible
--- layout and event-driven motion. No new per-frame interface workers.
+-- Nocturne UI 5.0 / Zenin-reference geometry: charcoal surface, lilac accent.
+-- All existing game logic and control callbacks remain owned by their modules.
 local P = {
-    background = Color3.fromRGB(12, 12, 23),
-    panel = Color3.fromRGB(21, 20, 35),
-    tile = Color3.fromRGB(33, 30, 52),
-    border = Color3.fromRGB(101, 88, 140),
-    text = Color3.fromRGB(248, 246, 255),
-    dim = Color3.fromRGB(199, 193, 221),
-    accent = Color3.fromRGB(185, 143, 251),
-    off = Color3.fromRGB(61, 58, 84),
-    positive = Color3.fromRGB(117, 216, 179),
-    muted = Color3.fromRGB(153, 145, 180),
-    navIdle = Color3.fromRGB(28, 27, 46),
-    navHover = Color3.fromRGB(45, 37, 68),
-    navSelected = Color3.fromRGB(67, 45, 105),
-    choiceIdle = Color3.fromRGB(43, 39, 62),
-    choiceSelected = Color3.fromRGB(82, 58, 125),
+    background = Color3.fromRGB(17, 17, 19),
+    panel = Color3.fromRGB(23, 23, 26),
+    tile = Color3.fromRGB(27, 27, 31),
+    border = Color3.fromRGB(43, 43, 48),
+    text = Color3.fromRGB(238, 238, 240),
+    dim = Color3.fromRGB(151, 151, 159),
+    accent = Color3.fromRGB(157, 108, 225),
+    off = Color3.fromRGB(48, 48, 55),
+    positive = Color3.fromRGB(118, 188, 150),
+    muted = Color3.fromRGB(110, 110, 124),
+    navIdle = Color3.fromRGB(21, 21, 24),
+    navHover = Color3.fromRGB(35, 33, 41),
+    navSelected = Color3.fromRGB(36, 31, 44),
+    choiceIdle = Color3.fromRGB(34, 34, 39),
+    choiceSelected = Color3.fromRGB(51, 41, 65),
 }
 -- Single source of truth for new UI geometry, motion and accent details.
 -- Existing windowMetrics and component hit-box dimensions remain untouched.
 local UI_TOKENS = {
-    radius = {panel = 18, surface = 16, card = 12, action = 12, control = 12},
-    motion = {open = 0.22, tab = 0.20, toggle = 0.14, hover = 0.16,
-        notification = 0.22},
-    colors = {ice = Color3.fromRGB(117, 216, 224),
-        violet = Color3.fromRGB(185, 143, 251),
-        innerBorder = Color3.fromRGB(135, 117, 176),
-        inactiveText = Color3.fromRGB(199, 193, 221)},
-    glow = {outerIdle = 0.88, outerActive = 0.64,
-        innerIdle = 0.71, innerActive = 0.39},
+    radius = {panel = 11, surface = 10, card = 8, action = 8, control = 8},
+    motion = {open = 0.22, tab = 0.18, toggle = 0.14, hover = 0.12,
+        notification = 0.20},
+    colors = {ice = Color3.fromRGB(181, 160, 224),
+        violet = Color3.fromRGB(157, 108, 225),
+        innerBorder = Color3.fromRGB(58, 57, 67),
+        inactiveText = Color3.fromRGB(151, 151, 159)},
+    accentPresets = {nocturne = Color3.fromRGB(157, 108, 225),
+        warm = Color3.fromRGB(230, 83, 89)},
+    -- Ref image has no continuous ambient glow; keep lifecycle APIs but
+    -- disable the four old infinite decorative tweens in the new skin.
+    glow = {enabled = false, outerIdle = 1, outerActive = 1,
+        innerIdle = 1, innerActive = 1},
 }
 -- На телефоне даже альбомный экран остаётся одноколоночным: элементы
 -- управления не должны уменьшаться до нечитабельного размера.
 local function isReferenceLandscape(view)
-    -- Avoid shrinking tap targets on short landscape touch displays.
-    return UserInputService.TouchEnabled and view.X >= 960
-        and view.Y >= 540 and view.X >= view.Y * 1.35
+    return UserInputService.TouchEnabled and view.X >= 760
+        and view.Y >= 420 and view.X >= view.Y * 1.25
 end
--- Window never hugs the screen border: the screenshot exposed too-small
--- margins, unreadable columns and controls fighting for the header region.
-local wideLayout = isReferenceLandscape(uiSafeView(viewport))
-    or ((not UserInputService.TouchEnabled) and viewport.X >= 770 and viewport.Y >= 560)
 local function windowMetrics(view)
     view = uiSafeView(view)
     local mobile = UserInputService.TouchEnabled
-    local screenshotMobile = isReferenceLandscape(view)
-    local wide = screenshotMobile or ((not mobile) and view.X >= 770 and view.Y >= 560)
-    local marginX = mobile and 16 or 34
-    local marginY = mobile and 18 or 38
-    if screenshotMobile then
-        -- Keep native touch targets in 950x520 reference coordinates.
-        -- A physical safe margin must remain even when landscape is short.
-        local scale = math.clamp(math.min((view.X - marginX * 2) / 950,
-            (view.Y - marginY * 2) / 520), 0.36, 1)
-        return 950, 520, true, scale
-    end
-    local landscape = view.X > view.Y
-    local availableWidth = math.max(160, view.X - marginX * 2)
-    local preferredWidth = wide and 930 or (mobile and landscape and 610 or 460)
-    local width = math.min(availableWidth, preferredWidth)
-    local availableHeight = math.max(120, view.Y - marginY * 2)
-    local height = math.min(wide and 505 or 590, availableHeight)
+    local horizontal = view.X >= 770 and view.Y >= 450
+    local marginX = mobile and 12 or 28
+    local marginY = mobile and 12 or 24
+    local width = math.min(850, math.max(160, view.X - marginX * 2))
+    local height = math.min(545, math.max(120, view.Y - marginY * 2))
+    local wide = horizontal and width >= 735 and height >= 410
+    -- Keep native touch targets rather than applying a scaled 950px mock.
     return width, height, wide, 1
 end
+local wideLayout = select(3, windowMetrics(viewport))
 local winWidth, winHeight, _, initialScale = windowMetrics(viewport)
 local uiBaseScale = initialScale
 -- Separate behind-the-panel aura: no UI-only painting over world geometry.
@@ -850,8 +840,9 @@ local aura = mk("Frame", {
     Position = UDim2.fromScale(0.5, 0.5),
     Size = UDim2.fromOffset(winWidth + 8, winHeight + 8),
     BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1,
+    Visible = UI_TOKENS.glow.enabled,
 }, gui)
-round(aura, 18)
+round(aura, UI_TOKENS.radius.panel)
 local auraOuterStroke = mk("UIStroke", {
     Color = Color3.fromRGB(151, 90, 234),
     Thickness = 7, Transparency = 0.88,
@@ -860,7 +851,7 @@ local auraInner = mk("Frame", {
     Name = "VioletAuraCore", Size = UDim2.fromScale(1, 1),
     BackgroundTransparency = 1, BorderSizePixel = 0,
 }, aura)
-round(auraInner, 18)
+round(auraInner, UI_TOKENS.radius.panel)
 local auraInnerStroke = mk("UIStroke", {
     Color = P.accent, Thickness = 2, Transparency = 0.71,
 }, auraInner)
@@ -880,11 +871,11 @@ mk("UIStroke", {Color = UI_TOKENS.colors.innerBorder,
 -- Thin internal bevel gives depth without costly post-processing passes.
 mk("Frame", {Name = "NocturneBevel", Position = UDim2.fromOffset(18, 1),
     Size = UDim2.new(1, -36, 0, 1), BackgroundColor3 = UI_TOKENS.colors.ice,
-    BackgroundTransparency = 0.76, BorderSizePixel = 0, Active = false,
+    BackgroundTransparency = 0.92, BorderSizePixel = 0, Active = false,
 }, panel)
 mk("UIGradient", {Rotation = 110,
-    Color = ColorSequence.new(Color3.fromRGB(33, 26, 51),
-        Color3.fromRGB(11, 12, 23))}, panel)
+    Color = ColorSequence.new(Color3.fromRGB(19, 19, 22),
+        Color3.fromRGB(15, 15, 17))}, panel)
 local panelScale = mk("UIScale", {Scale = uiBaseScale}, panel)
 local function syncVioletAura()
     if not panel.Parent or not aura.Parent then return end
@@ -892,7 +883,7 @@ local function syncVioletAura()
     aura.Size = UDim2.new(panel.Size.X.Scale, panel.Size.X.Offset + 8,
         panel.Size.Y.Scale, panel.Size.Y.Offset + 8)
     auraScale.Scale = panelScale.Scale
-    aura.Visible = panel.Visible
+    aura.Visible = UI_TOKENS.glow.enabled and panel.Visible
 end
 connect(panel:GetPropertyChangedSignal("Position"), syncVioletAura)
 connect(panel:GetPropertyChangedSignal("Size"), syncVioletAura)
@@ -954,8 +945,8 @@ end
 local cornerWash = mk("Frame", {
     Name = "VioletCornerWash", AnchorPoint = Vector2.new(1, 1),
     Position = UDim2.fromScale(1, 1), Size = UDim2.fromOffset(310, 190),
-    BackgroundColor3 = Color3.fromRGB(77, 52, 126),
-    BackgroundTransparency = 0.88, BorderSizePixel = 0, Active = false,
+    BackgroundColor3 = P.accent,
+    BackgroundTransparency = 1, BorderSizePixel = 0, Active = false, Visible = false,
 }, panel)
 round(cornerWash, 110)
 mk("UIGradient", {
@@ -966,25 +957,25 @@ mk("UIGradient", {
     }),
 }, cornerWash)
 local bar = mk("Frame", {
-    Name = "DragBar", BackgroundColor3 = Color3.fromRGB(23, 21, 39),
+    Name = "DragBar", BackgroundColor3 = Color3.fromRGB(21, 21, 23),
     BackgroundTransparency = 0,
-    Size = UDim2.new(1, 0, 0, 76), Active = true,
+    Size = UDim2.new(1, 0, 0, 52), Active = true,
 }, panel)
 -- Static gradient only; no perpetual UI animation or extra frame hooks.
 mk("UIGradient", {Rotation = 0,
-    Color = ColorSequence.new(Color3.fromRGB(39, 28, 61),
-        Color3.fromRGB(19, 20, 36))}, bar)
+    Color = ColorSequence.new(Color3.fromRGB(23, 23, 26),
+        Color3.fromRGB(18, 18, 20))}, bar)
 -- Deliberate 3px cyan-to-amethyst signature; decorative, never captures input.
 local signature = mk("Frame", {
-    Name = "NocturneSignature", Position = UDim2.fromOffset(17, 0),
-    Size = UDim2.new(0.47, -38, 0, 3),
-    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-    BackgroundTransparency = 0.22, BorderSizePixel = 0, Active = false,
+    Name = "NocturneSignature", Position = UDim2.fromOffset(14, 0),
+    Size = UDim2.fromOffset(100, 2),
+    BackgroundColor3 = P.accent,
+    BackgroundTransparency = 0.26, BorderSizePixel = 0, Active = false,
 }, bar)
 round(signature, 2)
 mk("UIGradient", {Rotation = 0,
-    Color = ColorSequence.new(Color3.fromRGB(117, 216, 224),
-        P.accent)}, signature)
+    Color = ColorSequence.new(P.accent,
+        Color3.fromRGB(78, 64, 105))}, signature)
 
 -- Glow lifecycle: 4 engine-owned auto-reverse tweens, zero per-frame Lua work.
 -- Never create them again while running; stop when hidden or unloaded.
@@ -1011,7 +1002,8 @@ local function syncGlowAnimation()
     local reducedMotion = state.performanceMode == "ECO"
         or (state.performanceGuard and perfCounters.guard.level >= 2)
     if not alive or not gui.Parent or not panel.Parent
-        or not gui.Enabled or not panel.Visible or reducedMotion then
+        or not gui.Enabled or not panel.Visible or reducedMotion
+        or not UI_TOKENS.glow.enabled then
         if glowActive then stopMenuGlow() end
         return
     end
@@ -1043,19 +1035,19 @@ boosterPro.syncGlowAnimation = syncGlowAnimation
 syncGlowAnimation()
 
 local emblem = mk("TextButton", {
-    Name = "BrandMark", Visible = true, BackgroundColor3 = Color3.fromRGB(71, 48, 113),
-    BorderSizePixel = 0, Position = UDim2.fromOffset(17, 16),
-    Size = UDim2.fromOffset(40, 40),
+    Name = "BrandMark", Visible = true, BackgroundColor3 = Color3.fromRGB(44, 35, 57),
+    BorderSizePixel = 0, Position = UDim2.fromOffset(13, 10),
+    Size = UDim2.fromOffset(32, 32),
     Text = "", AutoButtonColor = false, Active = true,
 }, bar)
-round(emblem, 11)
+round(emblem, 8)
 mk("UIStroke", {Color = P.accent, Thickness = 1, Transparency = 0.28}, emblem)
 mk("UIGradient", {Rotation = 130,
-    Color = ColorSequence.new(Color3.fromRGB(101, 68, 153),
-        Color3.fromRGB(48, 36, 82))}, emblem)
+    Color = ColorSequence.new(Color3.fromRGB(64, 48, 82),
+        Color3.fromRGB(35, 31, 43))}, emblem)
 mk("Frame", {
-    Name = "BrandFacet", Position = UDim2.fromOffset(7, 7),
-    Size = UDim2.fromOffset(12, 2), BorderSizePixel = 0,
+    Name = "BrandFacet", Position = UDim2.fromOffset(6, 6),
+    Size = UDim2.fromOffset(9, 2), BorderSizePixel = 0,
     BackgroundColor3 = Color3.fromRGB(155, 234, 237),
     BackgroundTransparency = 0.20, Active = false,
 }, emblem)
@@ -1064,30 +1056,30 @@ mk("Frame", {
 local dashboardShortcut = emblem
 mk("TextLabel", {
     BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
-    Text = "124", Font = Enum.Font.GothamBold,
-    TextColor3 = P.text, TextSize = 13,
+    Text = "N", Font = Enum.Font.GothamBold,
+    TextColor3 = P.text, TextSize = 15,
 }, emblem)
 mk("TextLabel", {
     Name = "BrandTitle", BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(66, 15), Size = UDim2.fromOffset(151, 22),
-    Text = "124 VISUALS", TextColor3 = P.text, TextSize = 16,
+    Position = UDim2.fromOffset(54, 7), Size = UDim2.fromOffset(148, 22),
+    Text = "NOCTURNE", TextColor3 = P.text, TextSize = 15,
     Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left,
     TextTruncate = Enum.TextTruncate.AtEnd,
 }, bar)
 mk("TextLabel", {
     Name = "BrandCaption", BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(67, 38), Size = UDim2.fromOffset(151, 16),
-    Text = "NOCTURNE  /  v" .. CONFIG.Version,
-    TextColor3 = P.muted, Font = Enum.Font.Code,
+    Position = UDim2.fromOffset(54, 27), Size = UDim2.fromOffset(180, 15),
+    Text = "124 VISUALS  /  v" .. CONFIG.Version,
+    TextColor3 = P.muted, Font = Enum.Font.GothamMedium,
     TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
     TextTruncate = Enum.TextTruncate.AtEnd,
 }, bar)
 local pageHeader = mk("TextLabel", {
     Name = "CurrentPageTitle", BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(222, 15), Size = UDim2.new(1, -353, 0, 25),
-    Text = "ОБЗОР", TextColor3 = P.text, TextSize = 17,
-    Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left,
-    Visible = false, TextTruncate = Enum.TextTruncate.AtEnd,
+    Position = UDim2.new(0.42, 0, 0, 12), Size = UDim2.new(0.30, 0, 0, 25),
+    Text = "ОБЗОР", TextColor3 = P.text, TextSize = 12,
+    Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Center,
+    Visible = true, TextTruncate = Enum.TextTruncate.AtEnd,
 }, bar)
 local pageSubHeader = mk("TextLabel", {
     Name = "CurrentPageSubtitle", BackgroundTransparency = 1,
@@ -1099,17 +1091,17 @@ local pageSubHeader = mk("TextLabel", {
 }, bar)
 local cleanup -- Обработчик выгрузки определяется ниже.
 local hide = mk("TextButton", {
-    Name = "Minimize", Position = UDim2.new(1, -100, 0, 17),
-    Size = UDim2.fromOffset(42, 42), BackgroundColor3 = Color3.fromRGB(44, 39, 63),
+    Name = "Minimize", Position = UDim2.new(1, -81, 0, 9),
+    Size = UDim2.fromOffset(34, 34), BackgroundColor3 = P.tile,
     Text = "—", TextColor3 = P.dim, TextSize = 16,
     Font = Enum.Font.GothamMedium, AutoButtonColor = true,
 }, bar)
 round(hide, 11)
 mk("UIStroke", {Color = P.border, Transparency = 0.57, Thickness = 1}, hide)
 local close = mk("TextButton", {
-    Name = "CloseHub", Position = UDim2.new(1, -51, 0, 17),
-    Size = UDim2.fromOffset(42, 42), BackgroundColor3 = Color3.fromRGB(54, 37, 58),
-    Text = "×", TextColor3 = Color3.fromRGB(242, 146, 154),
+    Name = "CloseHub", Position = UDim2.new(1, -42, 0, 9),
+    Size = UDim2.fromOffset(34, 34), BackgroundColor3 = P.tile,
+    Text = "×", TextColor3 = P.dim,
     Font = Enum.Font.GothamMedium, TextSize = 16, AutoButtonColor = true,
 }, bar)
 round(close, 11)
@@ -1117,7 +1109,7 @@ mk("UIStroke", {Color = Color3.fromRGB(192, 106, 154),
     Transparency = 0.65, Thickness = 1}, close)
 mk("Frame", {
     Name = "HeaderDivider", BorderSizePixel = 0, BackgroundColor3 = P.border,
-    Position = UDim2.fromOffset(0, 75), Size = UDim2.new(1, 0, 0, 1),
+    Position = UDim2.fromOffset(0, 51), Size = UDim2.new(1, 0, 0, 1),
 }, panel)
 -- Continuous glass content plate lives BEHIND independently scrollable pages.
 local contentPlate = mk("Frame", {
