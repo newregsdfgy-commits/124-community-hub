@@ -1,3 +1,15 @@
+# RV_STATE — 2026-12-05 / v1.6.2 SECOND DOUBLE AUDIT
+
+- Baseline code `f904d85568c5a6a4f3de706c92d02f5416a05e1d`; rollback branch `backup-v162-before-audit2-20261205`.
+- **Two independent source audits committed before code changes**: `AUDIT_PASS1_v162_20261205.md`, `AUDIT_PASS2_v162_20261205.md`. Full consolidated report: `AUDIT_RESULT_v162_20261205.md`.
+- Confirmed failure modes repaired: HUD maintenance worker previously could terminate on one exception; Booster FIFO worker previously could terminate on one invalid streamed object. Existing repair process used after a failed FIFO optimization.
+- Changed source: `src/09_misc_and_diagnostics.lua`, `src/10_run_and_cleanup.lua`; rebuilt `Hub.lua` / `Visuals.lua` from all 12 modules, exact same content.
+- CI commit **`e70e0c202a0996ada3d06b9eec009560d6b51b1e`**: release [47476677310](https://github.com/newregsdfgy-commits/124-community-hub/actions/runs/47476677310) SUCCESS and full Luau [47476677325](https://github.com/newregsdfgy-commits/124-community-hub/actions/runs/47476677325) SUCCESS. 91/91 static, 211/211 Node, Luau parse/binary compile + production source fault-injection PASS.
+- No changes to Aim, ESP, Nocturne GUI geometry, Android sizing, startup loader, or `main`. Same launch command pinned to `v1.6.2-esp-aim-stability-test/Start.lua`.
+- No live Roblox/Android FPS, memory, or stress test; no performance increase claimed.
+
+---
+
 # RV_STATE — 2026-12-05 / v1.6.2 DOUBLE AUDIT
 
 - Source base: `e179305bd236b65aa3429b625957c14fcea4a268`. Backup: `backup-v1.6.2-pre-double-audit-20261205`. Work branch: `v1.6.2-esp-aim-stability-test`.
