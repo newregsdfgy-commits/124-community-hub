@@ -1105,8 +1105,29 @@ local close = mk("TextButton", {
     Font = Enum.Font.GothamMedium, TextSize = 16, AutoButtonColor = true,
 }, bar)
 round(close, 11)
-mk("UIStroke", {Color = Color3.fromRGB(192, 106, 154),
-    Transparency = 0.65, Thickness = 1}, close)
+mk("UIStroke", {Color = P.border,
+    Transparency = 0.22, Thickness = 1}, close)
+-- Minimal vector settings icon, not an emoji or asset-loaded image.
+local settingsHeader = mk("TextButton", {
+    Name = "SettingsShortcut", Position = UDim2.new(1, -120, 0, 9),
+    Size = UDim2.fromOffset(34, 34), BackgroundColor3 = P.tile,
+    Text = "", BorderSizePixel = 0, AutoButtonColor = false, Active = true,
+}, bar)
+round(settingsHeader, 8)
+mk("UIStroke", {Color = P.border, Transparency = 0.25, Thickness = 1}, settingsHeader)
+for i = 1, 2 do
+    mk("Frame", {
+        Name = "SettingsRail" .. i, BackgroundColor3 = P.dim,
+        BorderSizePixel = 0, Position = UDim2.fromOffset(9, i == 1 and 12 or 21),
+        Size = UDim2.fromOffset(16, 1),
+    }, settingsHeader)
+    local knob = mk("Frame", {
+        Name = "SettingsDot" .. i, BackgroundColor3 = P.accent,
+        BorderSizePixel = 0, Position = UDim2.fromOffset(i == 1 and 13 or 19,
+            i == 1 and 9 or 18), Size = UDim2.fromOffset(5, 5),
+    }, settingsHeader)
+    round(knob, 3)
+end
 mk("Frame", {
     Name = "HeaderDivider", BorderSizePixel = 0, BackgroundColor3 = P.border,
     Position = UDim2.fromOffset(0, 51), Size = UDim2.new(1, 0, 0, 1),
@@ -1200,6 +1221,54 @@ local navigationLayout = mk("UIListLayout", {
     Padding = UDim.new(0, 6),
 }, navSlots)
 local tabButtons, tabUnderline, tabOutlines, pages, pageColumns = {}, {}, {}, {}, {}
+local navIconStrokes, navIconFills = {}, {}
+local function buildNavIcon(parent, key)
+    local holder = mk("Frame", {Name = "NavIcon", BackgroundTransparency = 1,
+        BorderSizePixel = 0, Position = UDim2.fromOffset(12, 10),
+        Size = UDim2.fromOffset(20, 20), Active = false}, parent)
+    local strokes, fills = {}, {}
+    local function outline(x, y, w, h, radius)
+        local f = mk("Frame", {BackgroundTransparency = 1, BorderSizePixel = 0,
+            Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
+            Active = false}, holder)
+        round(f, radius)
+        strokes[#strokes + 1] = mk("UIStroke", {
+            Color = P.dim, Thickness = 1.25, Transparency = 0.08,
+        }, f)
+    end
+    local function solid(x, y, w, h, radius)
+        local f = mk("Frame", {BackgroundColor3 = P.dim, BorderSizePixel = 0,
+            Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
+            Active = false}, holder)
+        if radius then round(f, radius) end
+        fills[#fills + 1] = f
+    end
+    if key == "ESP" then
+        outline(1, 6, 18, 9, 8)
+        solid(8, 8, 4, 4, 2)
+    elseif key == "AIM" then
+        outline(4, 4, 12, 12, 6)
+        outline(8, 8, 4, 4, 2)
+        solid(9, 0, 2, 4, 1)
+        solid(9, 16, 2, 4, 1)
+    elseif key == "PLAYER" then
+        outline(7, 2, 6, 6, 3)
+        outline(3, 11, 14, 7, 4)
+    elseif key == "MISC" then
+        solid(2, 5, 16, 1)
+        solid(2, 14, 16, 1)
+        outline(5, 2, 6, 6, 3)
+        outline(11, 11, 6, 6, 3)
+    elseif key == "MEMORY" then
+        outline(4, 3, 12, 14, 3)
+        outline(7, 7, 6, 6, 2)
+        solid(2, 7, 2, 6)
+        solid(16, 7, 2, 6)
+    else
+        outline(3, 5, 14, 11, 4)
+    end
+    navIconStrokes[key], navIconFills[key] = strokes, fills
+end
 local currentPage = "ESP"
 -- Only the outgoing and selected strokes animate during a navigation click.
 local navStrokeTweens = {}
@@ -1435,6 +1504,7 @@ for idx, tab in ipairs(navigation) do
         end
     end)
     tabButtons[key] = button
+    buildNavIcon(button, key)
     tabUnderline[key] = mk("Frame", {
         Name = "ActiveLine", BackgroundColor3 = P.accent,
         BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 1),
@@ -1909,8 +1979,14 @@ local function showPage(key)
         page.Visible = selected
         tabButtons[name].BackgroundColor3 = selected and P.navSelected or P.navIdle
         tabButtons[name].TextColor3 = selected and P.text or P.dim
-        tabButtons[name].Font = selected and Enum.Font.GothamBold or Enum.Font.GothamMedium
+        tabButtons[name].Font = selected and Enum.Font.GothamSemibold or Enum.Font.GothamMedium
         tabUnderline[name].Visible = selected
+        for _, stroke in ipairs(navIconStrokes[name] or {}) do
+            stroke.Color = selected and P.accent or P.dim
+        end
+        for _, part in ipairs(navIconFills[name] or {}) do
+            part.BackgroundColor3 = selected and P.accent or P.dim
+        end
         local outline = tabOutlines[name]
         local desired = selected and 0.18 or 0.90
         local previousTween = navStrokeTweens[name]
@@ -1945,6 +2021,7 @@ for name, button in pairs(tabButtons) do
     safeActivate(button, function() showPage(name) end)
 end
 boosterPro.dashboard.openSettings = function() showPage("MEMORY") end
+safeActivate(settingsHeader, function() showPage("MEMORY") end)
 applyResponsiveLayout()
 showPage("ESP")
 -- On-demand layout audit; no RenderStepped loops or geometry mutation.
