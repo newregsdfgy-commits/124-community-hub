@@ -6,8 +6,9 @@
 - Confirmed issue A-03: CPU monitoring omitted failed callbacks. Fixed with protected call, elapsed record, and rethrow.
 - Probable only: repeated passive collision scans under heavy avatars. No speculative edit; requires Roblox MicroProfiler baseline.
 - Modified source: `src/00_config.lua`, `src/02_state_and_services.lua`, `src/08_ui_controls.lua`. Bundles `Hub.lua` / `Visuals.lua` are exact ordered concatenation of all 12 source files.
-- Tests: `tests/DoubleAudit162.test.cjs`, `tests/build-double-audit-runtime.cjs`, current `v162` workflow extended.
-- Real Roblox/Android FPS and soak test: **NOT RUN**. CI result after changes: see GitHub Actions for latest commit.
+- Tests: `tests/DoubleAudit162.test.cjs`, `tests/build-double-audit-runtime.cjs`, current `v162` workflow extended; old `tests/build-movement148-runtime.cjs` mock updated for `noclipScanRevision=0`.
+- Verified **PASS** on `3e327cec241643b39ed27c0eee8d9816a1634260`: [release #47475744309](https://github.com/newregsdfgy-commits/124-community-hub/actions/runs/47475744309), [full Luau #47475744294](https://github.com/newregsdfgy-commits/124-community-hub/actions/runs/47475744294). 91/91 static, 208/208 Node, entrypoint compilation and all source-extracted Luau callbacks. First full run failed in old test mock, now repaired.
+- Real Roblox/Android FPS and soak test: **NOT RUN**. No FPS gain claimed.
 - No edits to `main`, launcher URL, Android geometry, Aim or ESP behavior.
 
 ---
