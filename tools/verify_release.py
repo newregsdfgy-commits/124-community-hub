@@ -160,8 +160,9 @@ def main() -> int:
           and 'or state.espRangeMeters < CONFIG.EspLongRangeMeters' in hub
           and 'hz = math.max(hz, CONFIG.EspCameraMotionVisualHz)' in hub, failures)
     check("One denied Noclip part never disables Speed/Fly",
-          'local readOK, collides = pcall(function() return obj.CanCollide end)' in hub
+          'local readOK, collides = pcall(movement.readCollision, obj)' in hub
           and 'return checked and after == false' in hub
+          and 'pcall(movement.disableCollision, obj)' in hub
           and 'movement.recordPart(part)' in hub
           and 'movement.collisionOriginals[part] = nil' in hub, failures)
     check("Compact ESP constants and behavior preserved",
