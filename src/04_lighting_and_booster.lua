@@ -696,6 +696,7 @@ function boosterPro.restoreProtectedTree(character)
     boosterPro.protectedRestoreRunning = true
     task.spawn(function()
         boosterPro.workers.avatar = boosterPro.workers.avatar + 1
+        local processedModels, modelSliceAt = 0, os.clock()
         local ok, err = pcall(function()
             -- FIFO with indexed consumption: avoid O(queue-size) shifting
             -- on every restored avatar when many characters stream at once.
@@ -737,6 +738,15 @@ function boosterPro.restoreProtectedTree(character)
                     end
                     boosterPro.protectedRestoreHead = 1
                     boosterPro.protectedRestoreTail = remaining
+                end
+                -- Even hundreds of small/empty character models must not
+                -- drain in one Lua scheduler slice; the inner part budget
+                -- alone does not bound the outer queue.
+                processedModels = processedModels + 1
+                if processedModels >= 16 or (processedModels % 4 == 0
+                    and (os.clock() - modelSliceAt) * 1000 >= CONFIG.BoosterLowFpsSliceMs) then
+                    task.wait()
+                    processedModels, modelSliceAt = 0, os.clock()
                 end
             end
         end)
