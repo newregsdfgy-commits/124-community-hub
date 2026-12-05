@@ -1210,8 +1210,22 @@ task.spawn(function()
                 boosterPro.queueCount = boosterPro.queueCount - 1
                 if obj then
                     boosterPro.queuedSeen[obj] = nil
-                    if not boosterPro.queuedProcessed[obj] and obj.Parent then
-                        optimizeObject(obj)
+                    if not boosterPro.queuedProcessed[obj] then
+                        -- Сбой одного streamed Instance не должен убивать
+                        -- единственный FIFO worker до следующего запуска.
+                        local processedOK, processErr = pcall(function()
+                            if obj.Parent then optimizeObject(obj) end
+                        end)
+                        if not processedOK then
+                            -- Существующий bounded repair подхватит пропуск
+                            -- после затишья в StreamingEnabled.
+                            boosterPro.queueDropped = boosterPro.queueDropped + 1
+                            local now = os.clock()
+                            if now - (boosterPro.queueErrorAt or -math.huge) >= 5 then
+                                boosterPro.queueErrorAt = now
+                                warn("[124 Visuals] Booster FIFO: " .. tostring(processErr))
+                            end
+                        end
                     end
                     boosterPro.queuedProcessed[obj] = nil
                 end
