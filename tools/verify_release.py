@@ -275,26 +275,26 @@ def main() -> int:
               "local function aimFrame(dt)",
               "local function refreshESP()",
               "local function applyResponsiveLayout()")), failures)
-    check("Nocturne v1.6.2 header label",
-          "NOCTURNE  /  v" in hub, failures)
-    check("Premium UI 3.0 stable visual primitives",
+    check("Nocturne 5.0 branded header",
+          'Text = "NOCTURNE"' in hub and 'Text = "124 VISUALS  /  v"' in hub, failures)
+    check("Nocturne 5.0 stable visual primitives",
           all(token in hub for token in (
               'Name = "NavigationOverline"',
               'Name = "ToggleActiveRail"',
               'Name = "SectionDivider"',
               'Name = "ActionAccent"',
               'BackgroundColor3 = P.tile, BorderSizePixel = 0,',
-              'conn.Text = sidebarWidth < 108',
+              'navSlots.CanvasSize = UDim2.fromOffset(buttonWidth * 5',
               'Name = "BrandMark", Visible = true',
               'AimPinnedControlDock')), failures)
-    check("Mobile wide only near native size",
-          "view.X >= 960" in hub and "view.Y >= 540" in hub, failures)
+    check("Mobile wide only if there is native-size content room",
+          "view.X >= 760" in hub and "view.Y >= 420" in hub, failures)
     check("Safe desktop and mobile margins",
-          "local marginX = mobile and 16 or 34" in hub and
-          "local marginY = mobile and 18 or 38" in hub and
-          "local preferredWidth = wide and 930" in hub, failures)
+          "local marginX = mobile and 12 or 28" in hub and
+          "local marginY = mobile and 12 or 24" in hub and
+          "local width = math.min(850" in hub, failures)
     check("Compact layout switches to one column before truncation",
-          "width - contentX - contentRight < 720" in hub, failures)
+          "width - contentX - contentRight < 710" in hub, failures)
     check("New controls immediately use the visible column",
           "if info.singleColumn then return info.left end" in hub and
           "info.singleColumn = singleColumn" in hub, failures)
@@ -326,8 +326,8 @@ def main() -> int:
           'buttons == 5' in hub and 'key = "PLAYER", label = "Player"' in hub,
           failures)
     check("Section headings do not paint under title text",
-          "Size = UDim2.fromOffset(hero and 4 or 3, hero and 23 or 19)" in hub
-          and "Position = UDim2.fromOffset(18, hero and 5 or 3)" in hub,
+          "Size = UDim2.fromOffset(3, hero and 17 or 15)" in hub
+          and "Position = UDim2.fromOffset(16, 3)" in hub,
           failures)
     check("Old same-name windows cleaned without broad GUI deletion",
           'existing.Name == "Army124CommunityVisualsGUI"' in hub
@@ -343,14 +343,14 @@ def main() -> int:
           'addToggle(pages.ESP, "2D Box"' in hub and
           'addToggle(pages.ESP, "Локальный прицел"' in hub, failures)
     check("Accessible header targets",
-          'Size = UDim2.fromOffset(42, 42)' in hub, failures)
+          'Size = UDim2.fromOffset(38, 38)' in hub, failures)
     check("No overlapping toggle tweens",
           'knobTween:Cancel()' in hub, failures)
     check("Active slider gesture cancelled on rotate",
           'local function applyResponsiveLayout()\n    sliderDrag = nil' in hub,
           failures)
     check("Larger slider gesture area",
-          'Size = UDim2.new(1, -20, 0, 32)' in hub, failures)
+          'Size = UDim2.new(1, -20, 0, 29)' in hub, failures)
     check("Runtime UI audit is on demand",
           'boosterPro.uiAudit = function()' in hub and
           'Проверка адаптации UI 2.0' in hub, failures)
