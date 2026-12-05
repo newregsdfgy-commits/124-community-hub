@@ -9935,8 +9935,22 @@ task.spawn(function()
                 boosterPro.queueCount = boosterPro.queueCount - 1
                 if obj then
                     boosterPro.queuedSeen[obj] = nil
-                    if not boosterPro.queuedProcessed[obj] and obj.Parent then
-                        optimizeObject(obj)
+                    if not boosterPro.queuedProcessed[obj] then
+                        -- Сбой одного streamed Instance не должен убивать
+                        -- единственный FIFO worker до следующего запуска.
+                        local processedOK, processErr = pcall(function()
+                            if obj.Parent then optimizeObject(obj) end
+                        end)
+                        if not processedOK then
+                            -- Существующий bounded repair подхватит пропуск
+                            -- после затишья в StreamingEnabled.
+                            boosterPro.queueDropped = boosterPro.queueDropped + 1
+                            local now = os.clock()
+                            if now - (boosterPro.queueErrorAt or -math.huge) >= 5 then
+                                boosterPro.queueErrorAt = now
+                                warn("[124 Visuals] Booster FIFO: " .. tostring(processErr))
+                            end
+                        end
                     end
                     boosterPro.queuedProcessed[obj] = nil
                 end
@@ -10440,9 +10454,13 @@ connect(RunService.RenderStepped, function(dt)
     end
 end)
 
+-- Один maintenance worker на экземпляр: любой отказ одного тика не должен
+-- навсегда остановить возврат графики и обновление диагностики.
+local hudErrorAt = -math.huge
 task.spawn(function()
     while alive do
         local hudStart = state.moduleCpuMonitor and os.clock() or nil
+        local okHud, hudErr = pcall(function()
         -- Повторяем неудачный откат No Spread только при наличии снимков.
         -- Это уже существующий редкий HUD-цикл, нового worker не создаём.
         if not state.noSpread and recoil.spread.pending() then
@@ -10567,8 +10585,18 @@ task.spawn(function()
             end
             stats.Text = string.format("%s | FPS %d | %sms", os.date("%H:%M:%S"), measuredFps, ping)
         end
+        end)
+        -- Сохраняем измерение проблемного тика; ожидание всегда происходит
+        -- вне pcall, чтобы частые ошибки не превратились в tight loop.
         if hudStart then
             perfCounters.cpu.record("HUD", (os.clock() - hudStart) * 1000)
+        end
+        if not okHud and alive then
+            local now = os.clock()
+            if now - hudErrorAt >= 5 then
+                hudErrorAt = now
+                warn("[124 Community Visuals] HUD maintenance: " .. tostring(hudErr))
+            end
         end
         task.wait((state.hud or state.activeHud) and 1.0 or 1.5)
     end
