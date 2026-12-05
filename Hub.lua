@@ -2453,6 +2453,8 @@ end
 -- A single owner drains all character restorations in small, nonblocking slices.
 -- This matters on accessory-heavy respawns/StreamingEnabled bursts.
 boosterPro.protectedRestoreQueue = {}
+boosterPro.protectedRestoreHead = 1
+boosterPro.protectedRestoreTail = 0
 boosterPro.protectedRestoreSeen = setmetatable({}, {__mode = "k"})
 boosterPro.protectedRestoreRunning = false
 function boosterPro.restoreProtectedTree(character)
@@ -2460,14 +2462,21 @@ function boosterPro.restoreProtectedTree(character)
     if boosterPro.protectedRestoreSeen[character] then return end
     boosterPro.protectedRestoreSeen[character] = true
     local queue = boosterPro.protectedRestoreQueue
-    queue[#queue + 1] = character
+    local nextTail = boosterPro.protectedRestoreTail + 1
+    queue[nextTail] = character
+    boosterPro.protectedRestoreTail = nextTail
     if boosterPro.protectedRestoreRunning then return end
     boosterPro.protectedRestoreRunning = true
     task.spawn(function()
         boosterPro.workers.avatar = boosterPro.workers.avatar + 1
         local ok, err = pcall(function()
-            while alive and #queue > 0 do
-                local current = table.remove(queue, 1)
+            -- FIFO with indexed consumption: avoid O(queue-size) shifting
+            -- on every restored avatar when many characters stream at once.
+            while alive and boosterPro.protectedRestoreHead <= boosterPro.protectedRestoreTail do
+                local index = boosterPro.protectedRestoreHead
+                local current = queue[index]
+                queue[index] = nil -- Release processed Instance immediately.
+                boosterPro.protectedRestoreHead = index + 1
                 if current then
                     local stack = {current}
                     local count, sliceStart = 0, os.clock()
@@ -2489,11 +2498,25 @@ function boosterPro.restoreProtectedTree(character)
                     end
                     boosterPro.protectedRestoreSeen[current] = nil
                 end
+                -- Rebase only when backlog is small; at most 128 copies at
+                -- once and no unbounded tombstone accumulation over a long run.
+                local head = boosterPro.protectedRestoreHead
+                local tail = boosterPro.protectedRestoreTail
+                local remaining = tail - head + 1
+                if head >= 256 and remaining <= 128 then
+                    for i = 1, remaining do
+                        queue[i] = queue[head + i - 1]
+                        queue[head + i - 1] = nil
+                    end
+                    boosterPro.protectedRestoreHead = 1
+                    boosterPro.protectedRestoreTail = remaining
+                end
             end
         end)
         -- Unexpected failures cannot leave the queue permanently latched.
         -- Unrestored snapshots remain in savedGraphics for normal retry.
         table.clear(queue)
+        boosterPro.protectedRestoreHead, boosterPro.protectedRestoreTail = 1, 0
         table.clear(boosterPro.protectedRestoreSeen)
         boosterPro.protectedRestoreRunning = false
         boosterPro.workers.avatar = math.max(0, boosterPro.workers.avatar - 1)
@@ -3834,6 +3857,14 @@ local playerFX = (function()
         end
         return controller.auraEco
     end
+    -- Shared rate setter: no four short-lived tables every Aura tick.
+    -- This preserves the exact numerical rates/rounding of the old budget.
+    local function setAuraRate(emitter, rate, multiplier)
+        if emitter and emitter.Parent then
+            local desired = math.floor(rate * multiplier + 0.5)
+            if emitter.Rate ~= desired then emitter.Rate = desired end
+        end
+    end
     local function updateAuraBudget(strength)
         if not state.playerAuraEnabled then
             controller.lastQuality = "OFF"
@@ -3842,17 +3873,9 @@ local playerFX = (function()
         local eco = auraUsesEcoBudget()
         local multiplier = eco and 0.42 or 1
         controller.lastQuality = eco and "ECO" or "ULTRA"
-        local rates = {
-            {controller.auraEmitter, 18 + strength * 8},
-            {controller.auraMist, 8 + strength * 4},
-            {controller.auraSparks, 6 + strength * 2},
-        }
-        for _, entry in ipairs(rates) do
-            if entry[1] and entry[1].Parent then
-                local desired = math.floor(entry[2] * multiplier + 0.5)
-                if entry[1].Rate ~= desired then entry[1].Rate = desired end
-            end
-        end
+        setAuraRate(controller.auraEmitter, 18 + strength * 8, multiplier)
+        setAuraRate(controller.auraMist, 8 + strength * 4, multiplier)
+        setAuraRate(controller.auraSparks, 6 + strength * 2, multiplier)
     end
     local function applyAuraPulse()
         local pulse = state.playerGlowPulse
@@ -7925,18 +7948,25 @@ function movement.retryPending()
     return speedOK and autoRotateOK
 end
 
+-- Shared protected-access functions. Using a fresh capturing closure for
+-- every recorded part at 30Hz generates unnecessary short-lived Lua objects.
+-- Preserve the protected read/write and readback behavior.
+function movement.readCollision(obj) return obj.CanCollide end
+function movement.disableCollision(obj) obj.CanCollide = false end
+function movement.hasParent(obj) return obj.Parent ~= nil end
+
 -- A single protected/streaming BasePart must not disable Speed/Fly/Noclip.
 -- Readback covers setters that mutate CanCollide and then throw an error.
 function movement.recordPart(obj)
     if not obj:IsA("BasePart") then return true end
-    local readOK, collides = pcall(function() return obj.CanCollide end)
+    local readOK, collides = pcall(movement.readCollision, obj)
     if not readOK then return false end
     if movement.collisionOriginals[obj] == nil then
         movement.collisionOriginals[obj] = collides
     end
     if collides then
-        pcall(function() obj.CanCollide = false end)
-        local checked, after = pcall(function() return obj.CanCollide end)
+        pcall(movement.disableCollision, obj)
+        local checked, after = pcall(movement.readCollision, obj)
         return checked and after == false
     end
     return true
@@ -8166,7 +8196,7 @@ function movement.step()
         if now >= movement.nextNoclipAt then
             movement.nextNoclipAt = now + 1 / CONFIG.MiscNoclipRefreshHz
             for part in pairs(movement.collisionOriginals) do
-                local existsOK, exists = pcall(function() return part.Parent ~= nil end)
+                local existsOK, exists = pcall(movement.hasParent, part)
                 if not existsOK or not exists then
                     -- Drop destroyed parts rather than indefinitely retrying them.
                     movement.collisionOriginals[part] = nil
@@ -10128,6 +10158,7 @@ cleanup = function(safeStop)
     captureAimKey = false
     boosterRevision = boosterRevision + 1
     table.clear(boosterPro.protectedRestoreQueue)
+    boosterPro.protectedRestoreHead, boosterPro.protectedRestoreTail = 1, 0
     table.clear(boosterPro.protectedRestoreSeen)
 
     -- Player FX owns only our local objects; restore Fog before recovery checks.
