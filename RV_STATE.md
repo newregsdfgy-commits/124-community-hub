@@ -1,3 +1,15 @@
+# RV_STATE — 2026-12-05 / INCREMENTAL PERFORMANCE REVIEW B
+
+- Source baseline `f6137d1ed095f398e42271b7709fdfc77887c5b8`, rollback `backup-v162-pre-perf-review-20261205b`.
+- Independent passes saved **before source modifications**: `AUDIT_PERF_B1_20261205.md`, `AUDIT_PERF_B2_20261205.md`. Full third control audit + limitations: `AUDIT_PERF_B_RESULT_20261205.md`.
+- One confirmed improvement: `src/04_lighting_and_booster.lua` Booster `optimizeObject` now passes two reused protected accessor functions to `pcall`, replacing three ephemeral closures per changed graphic property, while preserving write-readback and rollback snapshots. No new RenderSteps, GUI elements or workers.
+- Built `Hub.lua` / `Visuals.lua` from all 12 modules, kept identical. Test updates: `tests/BoosterDeep143.test.cjs`, `tests/PerfReviewB162.test.cjs`, `tests/build-perfreviewb162-runtime.cjs`, CI workflow.
+- **Verified game-code commit `43123a2ec07e8ab4ec593a75bd546724001106a4`**: [release #47537154671](https://github.com/newregsdfgy-commits/124-community-hub/actions/runs/47537154671) SUCCESS (91/91), [full Luau #47537154680](https://github.com/newregsdfgy-commits/124-community-hub/actions/runs/47537154680) SUCCESS (217/217 Node, Luau compile and 512-instance rollback fault injection).
+- **Real Roblox/Android FPS, 1% lows, p99/p99.9, GPU/GC and long-run memory are NOT MEASURED**. No FPS/latency gain claimed.
+- Start remains: `loadstring(game:HttpGet("https://raw.githubusercontent.com/newregsdfgy-commits/124-community-hub/v1.6.2-esp-aim-stability-test/Start.lua"))()`.
+
+---
+
 # RV_STATE — 2026-12-05 / ULTRA PERFORMANCE AUDIT (v1.6.2)
 
 - Baseline code `e0aa2a4b71e879b529e367dc7372c279da13083a`; rollback `backup-v162-before-perf-audit-20261205`.
