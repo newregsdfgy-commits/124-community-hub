@@ -844,7 +844,7 @@ local aura = mk("Frame", {
 }, gui)
 round(aura, UI_TOKENS.radius.panel)
 local auraOuterStroke = mk("UIStroke", {
-    Color = Color3.fromRGB(151, 90, 234),
+    Color = Color3.fromRGB(157, 108, 225),
     Thickness = 7, Transparency = 0.88,
 }, aura)
 local auraInner = mk("Frame", {
@@ -1048,7 +1048,7 @@ mk("UIGradient", {Rotation = 130,
 mk("Frame", {
     Name = "BrandFacet", Position = UDim2.fromOffset(6, 6),
     Size = UDim2.fromOffset(9, 2), BorderSizePixel = 0,
-    BackgroundColor3 = Color3.fromRGB(155, 234, 237),
+    BackgroundColor3 = Color3.fromRGB(169, 142, 212),
     BackgroundTransparency = 0.20, Active = false,
 }, emblem)
 -- Direct bar child: existing header drag guard recognises TextButton
@@ -1091,16 +1091,16 @@ local pageSubHeader = mk("TextLabel", {
 }, bar)
 local cleanup -- Обработчик выгрузки определяется ниже.
 local hide = mk("TextButton", {
-    Name = "Minimize", Position = UDim2.new(1, -81, 0, 9),
-    Size = UDim2.fromOffset(34, 34), BackgroundColor3 = P.tile,
+    Name = "Minimize", Position = UDim2.new(1, -86, 0, 7),
+    Size = UDim2.fromOffset(38, 38), BackgroundColor3 = P.tile,
     Text = "—", TextColor3 = P.dim, TextSize = 16,
     Font = Enum.Font.GothamMedium, AutoButtonColor = true,
 }, bar)
 round(hide, 11)
 mk("UIStroke", {Color = P.border, Transparency = 0.57, Thickness = 1}, hide)
 local close = mk("TextButton", {
-    Name = "CloseHub", Position = UDim2.new(1, -42, 0, 9),
-    Size = UDim2.fromOffset(34, 34), BackgroundColor3 = P.tile,
+    Name = "CloseHub", Position = UDim2.new(1, -43, 0, 7),
+    Size = UDim2.fromOffset(38, 38), BackgroundColor3 = P.tile,
     Text = "×", TextColor3 = P.dim,
     Font = Enum.Font.GothamMedium, TextSize = 16, AutoButtonColor = true,
 }, bar)
@@ -1109,8 +1109,8 @@ mk("UIStroke", {Color = P.border,
     Transparency = 0.22, Thickness = 1}, close)
 -- Minimal vector settings icon, not an emoji or asset-loaded image.
 local settingsHeader = mk("TextButton", {
-    Name = "SettingsShortcut", Position = UDim2.new(1, -120, 0, 9),
-    Size = UDim2.fromOffset(34, 34), BackgroundColor3 = P.tile,
+    Name = "SettingsShortcut", Position = UDim2.new(1, -129, 0, 7),
+    Size = UDim2.fromOffset(38, 38), BackgroundColor3 = P.tile,
     Text = "", BorderSizePixel = 0, AutoButtonColor = false, Active = true,
 }, bar)
 round(settingsHeader, 8)
@@ -1580,8 +1580,8 @@ do
         round(card, 11)
         mk("UIStroke", {Color = P.border, Transparency = 0.50, Thickness = 1}, card)
         mk("UIGradient", {Rotation = 25,
-            Color = ColorSequence.new(Color3.fromRGB(49, 39, 72),
-                Color3.fromRGB(26, 27, 45))}, card)
+            Color = ColorSequence.new(Color3.fromRGB(33, 33, 38),
+                Color3.fromRGB(26, 26, 30))}, card)
         mk("Frame", {Name = "MetricRule", BorderSizePixel = 0,
             Position = UDim2.fromOffset(13, 9), Size = UDim2.fromOffset(18, 2),
             BackgroundColor3 = P.accent}, card)
@@ -1615,8 +1615,8 @@ do
     round(chart, 12)
     mk("UIStroke", {Color = P.border, Transparency = 0.43}, chart)
     mk("UIGradient", {Rotation = 110,
-        Color = ColorSequence.new(Color3.fromRGB(35, 29, 52),
-            Color3.fromRGB(22, 23, 39))}, chart)
+        Color = ColorSequence.new(Color3.fromRGB(31, 31, 35),
+            Color3.fromRGB(22, 22, 26))}, chart)
     mk("TextLabel", {
         BackgroundTransparency = 1, Position = UDim2.fromOffset(17, 12),
         Size = UDim2.new(1, -34, 0, 26),
@@ -1648,8 +1648,8 @@ do
     round(actions, 12)
     mk("UIStroke", {Color = P.border, Transparency = 0.43}, actions)
     mk("UIGradient", {Rotation = 90,
-        Color = ColorSequence.new(Color3.fromRGB(35, 29, 52),
-            Color3.fromRGB(22, 23, 39))}, actions)
+        Color = ColorSequence.new(Color3.fromRGB(31, 31, 35),
+            Color3.fromRGB(22, 22, 26))}, actions)
     mk("TextLabel", {
         BackgroundTransparency = 1, Position = UDim2.fromOffset(13, 12),
         Size = UDim2.new(1, -26, 0, 25),
@@ -1721,8 +1721,8 @@ do
     round(info, 10)
     mk("UIStroke", {Color = P.border, Transparency = 0.55, Thickness = 1}, info)
     mk("UIGradient", {Rotation = 0,
-        Color = ColorSequence.new(Color3.fromRGB(40, 32, 59),
-            Color3.fromRGB(28, 26, 46))}, info)
+        Color = ColorSequence.new(Color3.fromRGB(29, 29, 33),
+            Color3.fromRGB(24, 24, 28))}, info)
     mk("TextLabel", {
         BackgroundTransparency = 1, Position = UDim2.fromOffset(17, 9),
         Size = UDim2.new(1, -30, 0, 20),
@@ -2044,8 +2044,8 @@ boosterPro.uiAudit = function()
             and panel.AbsoluteSize.Y >= 110},
         {"область настроек", contentPlate.AbsoluteSize.X >= 140
             and contentPlate.AbsoluteSize.Y >= 20},
-        {"левая навигация", tabs.AbsoluteSize.X >= 60
-            and navSlots.AbsoluteSize.Y >= 15},
+        {"нижняя навигация", tabs.AbsoluteSize.Y >= 45
+            and navSlots.AbsoluteSize.Y >= 30},
         {"разделы ESP/Aim/Player/Misc/Memory", buttons == 5},
         {"размер кнопок", minHeight >= 38},
         {"кнопки закрытия/сворачивания", close.AbsoluteSize.X >= 38
@@ -2058,7 +2058,7 @@ boosterPro.uiAudit = function()
         if entry[2] then passed = passed + 1
         else failures[#failures + 1] = entry[1] end
     end
-    return string.format("UI 2.0 %d/%d | экран %dx%d | меню %dx%d"
+    return string.format("UI 5.0 %d/%d | экран %dx%d | меню %dx%d"
             .. " | контент %dpx | навигация %dpx | %s",
         passed, #checks, raw.X, raw.Y,
         panel.AbsoluteSize.X, panel.AbsoluteSize.Y,
