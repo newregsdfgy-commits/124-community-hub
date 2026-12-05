@@ -16,10 +16,10 @@ test("save lifecycle is initialized and debounce remains single-worker",()=>{
  assert.match(save,/dirtyToken = dirtyToken \+ 1[\s\S]*?saveLastRequested = nil/);
 });
 test("Premium Dark design tokens and static beveled depth are present",()=>{
- assert.match(gui,/Nocturne UI 4\.3 Premium Dark Edition/);
+ assert.match(gui,/Nocturne UI 5\.0 \/ Zenin-reference geometry/);
  assert.match(gui,/local UI_TOKENS = \{/);
- assert.match(gui,/radius = \{panel = 18, surface = 16, card = 12/);
- assert.match(gui,/motion = \{open = 0\.22, tab = 0\.20, toggle = 0\.14, hover = 0\.16/);
+ assert.match(gui,/radius = \{panel = 11, surface = 10, card = 8/);
+ assert.match(gui,/motion = \{open = 0\.22, tab = 0\.18, toggle = 0\.14, hover = 0\.12/);
  assert.match(gui,/Name = "NocturneBevel"/);
  assert.match(gui,/Name = "NocturneSignature"/);
  assert.match(gui,/Name = "VioletAura"/);
@@ -49,7 +49,7 @@ test("existing Android and gameplay controls remain intact",()=>{
  for(const [name,size] of [["AimModeSelector",63],["AimKeybind",78]]){
    assert.ok(controls.includes('Name = "'+name+'", Size = UDim2.new(1, 0, 0, '+size+')'),name);
  }
- assert.match(controls,/Name = key, Size = UDim2\.new\(1, 0, 0, 62\)/);
- assert.match(controls,/Name = key \.\. "Slider", Size = UDim2\.new\(1, 0, 0, 92\)/);
+ assert.match(controls,/Name = key, Size = UDim2\.new\(1, 0, 0, 52\)/);
+ assert.match(controls,/Name = key \.\. "Slider", Size = UDim2\.new\(1, 0, 0, 78\)/);
  assert.match(gui,/safeActivate\(dashboardShortcut, function\(\) showPage\("HOME"\) end\)/);
 });
