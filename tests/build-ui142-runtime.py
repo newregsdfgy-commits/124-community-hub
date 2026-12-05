@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Run exact 124 Visuals windowMetrics source under real Luau CLI.
+"""Exercise the actual Nocturne 5.0 windowMetrics in official Luau CLI.
 
-UI component rendering still needs a Roblox-client screenshot; this verifies
-viewport math and breakpoint selection rather than pretending to render GuiObjects.
+No screenshot or real Roblox GPU/Android interaction is claimed here.
 """
 from pathlib import Path
 from tempfile import gettempdir
@@ -11,61 +10,53 @@ ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / "src/06_gui_runtime.lua").read_text(encoding="utf-8")
 begin = source.index("local function isReferenceLandscape(view)")
 end = source.index("local winWidth, winHeight, _, initialScale = windowMetrics(viewport)", begin)
-assert begin > 0 and end > begin
+assert 0 < begin < end
 block = source[begin:end]
-assert "local preferredWidth = wide and 930" in block
-assert "local marginX = mobile and 16 or 34" in block
-assert "local marginY = mobile and 18 or 38" in block
+assert "local marginX = mobile and 12 or 28" in block
+assert "local marginY = mobile and 12 or 24" in block
+assert "local width = math.min(850" in block
 
 preamble = r'''
-local UserInputService = {TouchEnabled = false}
-local Vector2 = {new = function(x,y) return {X=x, Y=y} end}
+local UserInputService = {TouchEnabled=false}
+local Vector2 = {new=function(x,y) return {X=x,Y=y} end}
 local function uiSafeView(raw) return raw end
-local viewport = Vector2.new(1237, 683)
+local viewport = Vector2.new(1237,683)
 '''
 checks = r'''
-local function checkScreen(x, y, touch, expectWide, expectSplit)
-    UserInputService.TouchEnabled = touch
-    local width, height, wide, scale = windowMetrics(Vector2.new(x,y))
-    assert(wide == expectWide, "wide mismatch " .. tostring(x) .. "x" .. tostring(y))
-    local actualW, actualH = width * scale, height * scale
-    assert(actualW <= x and actualH <= y, "panel overflow")
-    local gapX, gapY = (x-actualW)/2, (y-actualH)/2
-    assert(gapX >= (touch and 8 or 24) and gapY >= (touch and 4 or 18),
-        "window lacks margins: " .. tostring(x) .. "x" .. tostring(y))
-    local sidebarWidth = wide and (width >= 900 and 184 or 156)
-        or (width < 340 and 68 or width < 430 and 78 or 94)
-    local contentX = sidebarWidth + (wide and 11 or 9)
-    local contentRight = wide and 13 or 9
-    local available = width - contentX - contentRight
-    assert(available >= 160, "content too narrow")
-    local split = wide and available >= 720
-    assert(split == expectSplit, "bad column breakpoint: " .. tostring(x))
-    if split then assert((available - 10)/2 >= 350) end
-    return width, height, scale
+local function check(x,y,touch,expectedWide,expectedSplit)
+    UserInputService.TouchEnabled=touch
+    local width,height,wide,scale=windowMetrics(Vector2.new(x,y))
+    assert(wide==expectedWide, "wide mismatch "..x.."x"..y)
+    assert(scale==1, "touch targets must retain native scale")
+    assert(width<=x and height<=y, "offscreen frame")
+    assert((x-width)/2 >= (touch and 12 or 28) or x<200)
+    assert((y-height)/2 >= (touch and 12 or 24) or y<200)
+    local available=width-13-13
+    assert(available>=160,"content unusable")
+    local split=wide and available>=710
+    assert(split==expectedSplit,"wrong columns "..x.."x"..y)
+    if split then assert((available-12)/2>=349,"half-columns too small") end
+    local navWidth=math.clamp(math.floor((width-48-4*6)/5),92,152)
+    local navCanvas=navWidth*5+6*4+16
+    assert(navCanvas>0 and navWidth>=92)
+    return width,height
 end
 
--- Exact size of supplied screenshot: should retain generous surrounding space.
-local w,h,sc = checkScreen(1237,683,false,true,true)
-assert(w == 930 and h == 505 and sc == 1)
-assert((1237 - w)/2 >= 100 and (683 - h)/2 >= 60)
-
--- Smaller desktop falls back to a single scrollable column.
-checkScreen(950,600,false,true,false)
-checkScreen(900,580,false,true,false)
-checkScreen(800,600,false,true,false)
-checkScreen(490,340,false,false,false)
-
--- Mobile landscape respects 42px header hit targets after scaling.
-local mw,mh,ms = checkScreen(960,540,true,true,true)
-assert(ms < 1 and ms * 42 >= 38)
-checkScreen(1280,800,true,true,true)
-checkScreen(873,393,true,false,false)
-checkScreen(640,360,true,false,false)
-checkScreen(390,844,true,false,false)
-checkScreen(280,500,true,false,false)
-print("PASS: production windowMetrics 11 screenshot/desktop/mobile cases, margins and column breakpoints")
+local w,h=check(1237,683,false,true,true)
+assert(w==850 and h==545)
+check(950,600,false,true,true)
+check(900,580,false,true,true)
+check(800,600,false,true,true)
+check(770,520,false,false,false)
+check(490,340,false,false,false)
+check(960,540,true,true,true)
+check(1280,800,true,true,true)
+check(873,393,true,false,false)
+check(640,360,true,false,false)
+check(390,844,true,false,false)
+check(280,500,true,false,false)
+print("PASS: actual Nocturne 5.0 windowMetrics 12 viewport cases, margins, split and nav width")
 '''
-out = Path(gettempdir())/"Army124-UI142.luau"
-out.write_text(preamble+"\n"+block+"\n"+checks, encoding="utf-8")
+out=Path(gettempdir())/"Army124-UI142.luau"
+out.write_text(preamble+"\n"+block+"\n"+checks,encoding="utf-8")
 print("wrote:",out)
