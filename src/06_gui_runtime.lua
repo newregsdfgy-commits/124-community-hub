@@ -1114,24 +1114,24 @@ mk("Frame", {
 -- Continuous glass content plate lives BEHIND independently scrollable pages.
 local contentPlate = mk("Frame", {
     Name = "PremiumContentPlate",
-    Position = UDim2.fromOffset(207, 81),
-    Size = UDim2.new(1, -220, 1, -121),
-    BackgroundColor3 = Color3.fromRGB(21, 20, 37),
+    Position = UDim2.fromOffset(12, 59),
+    Size = UDim2.new(1, -24, 1, -144),
+    BackgroundColor3 = P.panel,
     BorderSizePixel = 0, ClipsDescendants = true,
 }, panel)
-round(contentPlate, 16)
-mk("UIStroke", {Color = P.border, Transparency = 0.46, Thickness = 1}, contentPlate)
+round(contentPlate, 9)
+mk("UIStroke", {Color = P.border, Transparency = 0.34, Thickness = 1}, contentPlate)
 mk("UIGradient", {
-    Rotation = 18,
-    Color = ColorSequence.new(Color3.fromRGB(32, 27, 48),
-        Color3.fromRGB(15, 16, 30)),
+    Rotation = 90,
+    Color = ColorSequence.new(Color3.fromRGB(24, 24, 27),
+        Color3.fromRGB(20, 20, 23)),
 }, contentPlate)
 local plateShine = mk("Frame", {
     Name = "VioletHeaderSheen", AnchorPoint = Vector2.new(1, 0),
     Position = UDim2.new(1, 0, 0, 0),
     Size = UDim2.new(0.52, 0, 0, 125),
-    BackgroundColor3 = Color3.fromRGB(108, 76, 158),
-    BackgroundTransparency = 0.91, BorderSizePixel = 0, Active = false,
+    BackgroundColor3 = P.accent,
+    BackgroundTransparency = 1, BorderSizePixel = 0, Active = false, Visible = false,
 }, contentPlate)
 round(plateShine, 68)
 mk("UIGradient", {
@@ -1142,22 +1142,22 @@ mk("UIGradient", {
     }),
 }, plateShine)
 
--- Reference 403VIP: permanent LEFT navigation in desktop and portrait layouts.
--- The narrow sidebar preserves a large invisible click region for each tab.
+-- Zenin reference: navigation is a persistent compact BOTTOM strip;
+-- existing pages and their callbacks retain their original identities.
 local tabs = mk("Frame", {
-    Name = "VisualsNavigation", BackgroundColor3 = Color3.fromRGB(19, 18, 31),
+    Name = "VisualsNavigation", BackgroundColor3 = Color3.fromRGB(21, 21, 23),
     BorderSizePixel = 0,
-    Position = UDim2.fromOffset(0, 76), Size = UDim2.new(0, 196, 1, -76),
+    Position = UDim2.new(0, 0, 1, -54), Size = UDim2.new(1, 0, 0, 54),
     ClipsDescendants = true,
 }, panel)
 mk("UIGradient", {Rotation = 90,
-    Color = ColorSequence.new(Color3.fromRGB(29, 24, 45),
-        Color3.fromRGB(16, 17, 29))}, tabs)
+    Color = ColorSequence.new(Color3.fromRGB(23, 23, 26),
+        Color3.fromRGB(19, 19, 21))}, tabs)
 local sidebarAura = mk("Frame", {
     Name = "SidebarVioletSheen", AnchorPoint = Vector2.new(0, 1),
     Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 150),
     BackgroundColor3 = Color3.fromRGB(88, 54, 146),
-    BackgroundTransparency = 0.93, BorderSizePixel = 0, Active = false,
+    BackgroundTransparency = 1, BorderSizePixel = 0, Active = false, Visible = false,
 }, tabs)
 mk("UIGradient", {Rotation = 90,
     Transparency = NumberSequence.new({
@@ -1168,36 +1168,36 @@ mk("UIGradient", {Rotation = 90,
 -- В v1.0.0 линия занимала полный слот и выталкивала вкладки ЗА окно.
 mk("Frame", {
     Name = "NavLine", BackgroundColor3 = P.border,
-    BorderSizePixel = 0, BackgroundTransparency = 0.48,
-    Position = UDim2.new(1, -1, 0, 0), Size = UDim2.new(0, 1, 1, 0),
+    BorderSizePixel = 0, BackgroundTransparency = 0.1,
+    Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 1),
 }, tabs)
 -- Small navigation overline stays outside the scrolling list.
 local navOverline = mk("TextLabel", {
     Name = "NavigationOverline", BackgroundTransparency = 1,
     Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -23, 0, 18),
-    Text = "НАВИГАЦИЯ", Font = Enum.Font.GothamBold,
+    Text = "НАВИГАЦИЯ", Font = Enum.Font.GothamBold, Visible = false,
     TextSize = 10, TextColor3 = P.muted, TextXAlignment = Enum.TextXAlignment.Left,
     TextTruncate = Enum.TextTruncate.AtEnd,
 }, tabs)
 local navSlots = mk("ScrollingFrame", {
     Name = "NavigationSlots", BackgroundTransparency = 1, BorderSizePixel = 0,
-    Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 1, -90),
+    Position = UDim2.fromOffset(8, 5), Size = UDim2.new(1, -16, 1, -10),
     CanvasSize = UDim2.fromOffset(0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    ScrollBarThickness = 2, ScrollBarImageColor3 = P.accent,
+    AutomaticCanvasSize = Enum.AutomaticSize.None,
+    ScrollingDirection = Enum.ScrollingDirection.X,
+    ScrollBarThickness = 0, ScrollBarImageColor3 = P.accent,
     Active = true, ClipsDescendants = true,
 }, tabs)
 mk("UIPadding", {
-    PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9),
-    PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 7),
+    PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8),
+    PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2),
 }, navSlots)
 local navigationLayout = mk("UIListLayout", {
-    FillDirection = Enum.FillDirection.Vertical,
-    HorizontalAlignment = Enum.HorizontalAlignment.Center,
-    VerticalAlignment = Enum.VerticalAlignment.Top,
+    FillDirection = Enum.FillDirection.Horizontal,
+    HorizontalAlignment = Enum.HorizontalAlignment.Left,
+    VerticalAlignment = Enum.VerticalAlignment.Center,
     SortOrder = Enum.SortOrder.LayoutOrder,
-    Padding = UDim.new(0, 4),
+    Padding = UDim.new(0, 6),
 }, navSlots)
 local tabButtons, tabUnderline, tabOutlines, pages, pageColumns = {}, {}, {}, {}, {}
 local currentPage = "ESP"
@@ -1414,14 +1414,14 @@ for idx, tab in ipairs(navigation) do
         Name = key .. "Tab", LayoutOrder = idx,
         BackgroundColor3 = P.navIdle,
         BorderSizePixel = 0,
-        Size = UDim2.new(1, -6, 0, 56),
-        Text = tab.symbol .. "  " .. tab.label,
+        Size = UDim2.fromOffset(145, 38),
+        Text = "        " .. tab.label,
         Visible = not tab.hidden,
-        Font = Enum.Font.GothamMedium, TextSize = 11,
-        TextXAlignment = Enum.TextXAlignment.Center,
+        Font = Enum.Font.GothamMedium, TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Left,
         TextColor3 = P.dim, AutoButtonColor = false, Active = true,
     }, navSlots)
-    round(button, 10)
+    round(button, 7)
     tabOutlines[key] = mk("UIStroke", {Color = P.accent, Transparency = 0.96, Thickness = 1}, button)
     -- Mouse hover is optional decoration; the click path is unchanged.
     connect(button.MouseEnter, function()
@@ -1437,17 +1437,18 @@ for idx, tab in ipairs(navigation) do
     tabButtons[key] = button
     tabUnderline[key] = mk("Frame", {
         Name = "ActiveLine", BackgroundColor3 = P.accent,
-        BorderSizePixel = 0, Position = UDim2.fromOffset(3, 10),
-        Size = UDim2.fromOffset(3, 28), Visible = false, Active = false,
+        BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 1),
+        Position = UDim2.new(0.5, 0, 1, -1),
+        Size = UDim2.fromOffset(48, 2), Visible = false, Active = false,
     }, button)
     round(tabUnderline[key], 2)
-    mk("UIGradient", {Rotation = 90,
-        Color = ColorSequence.new(Color3.fromRGB(117, 216, 224),
-            P.accent)}, tabUnderline[key])
+    mk("UIGradient", {Rotation = 0,
+        Color = ColorSequence.new(P.accent,
+            Color3.fromRGB(120, 83, 169))}, tabUnderline[key])
     local page = mk("Frame", {
         Name = key .. "Page", BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(12, 82),
-        Size = UDim2.new(1, -24, 1, -155),
+        Position = UDim2.fromOffset(13, 61),
+        Size = UDim2.new(1, -26, 1, -149),
         Visible = key == "HOME", ClipsDescendants = true,
     }, panel)
     pages[key] = page
@@ -1853,8 +1854,7 @@ local function applyResponsiveLayout()
         page.ClipsDescendants = true
         local info = pageColumns[page]
         if info then
-            -- The ESP page matches the reference image: one full-width
-            -- scrolling stack of violet cards instead of an old split preview.
+            -- Zenin-style two columns on wide devices; same widgets and handlers.
             -- Two columns need genuinely usable width (labels, sliders and
             -- switches cannot fit in an arbitrary 250px half-column).
             local singleColumn = (not wide) or page == pages.ESP
