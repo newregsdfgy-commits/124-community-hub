@@ -7,7 +7,7 @@ const overlay=code.slice(code.indexOf("-- Glow lifecycle:"),code.indexOf('local 
 test("Nocturne 5.0 defaults decorative glow off but keeps bounded optional tween owner",()=>{
  assert.match(code,/glow = \{enabled = false/);
  assert.match(overlay,/or not UI_TOKENS\.glow\.enabled then/);
- assert.match(code,/Nocturne UI 5\.0/);
+ assert.match(code,/Nocturne UI 5\.1/);
  assert.match(code,/Name = "VioletAura"/);
  assert.match(code,/Name = "VioletAuraCore"/);
  assert.match(code,/Name = "NocturneSignature"/);
