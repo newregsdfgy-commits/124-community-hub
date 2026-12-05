@@ -21,9 +21,9 @@ test("release version and exact 12-module deterministic build",()=>{
  assert.equal(hub,names.map(n=>read("src/"+n)).join(""));
 });
 test("reference-based compact window respects safe desktop and touch margins",()=>{
- assert.match(ui,/local marginX = mobile and 12 or 28/);
- assert.match(ui,/local marginY = mobile and 12 or 24/);
- assert.match(ui,/local width = math\.min\(850/);
+ assert.match(ui,/local marginX = mobile and 14 or 38/);
+ assert.match(ui,/local marginY = mobile and 14 or 30/);
+ assert.match(ui,/local width = math\.min\(820/);
  assert.match(ui,/local height = math\.min\(545/);
  assert.match(ui,/return width, height, wide, 1/);
 });
@@ -34,6 +34,14 @@ test("true two-column layout includes ESP on wide screens without shrinking cont
  assert.match(ui,/info\.right\.Visible = true/);
  assert.match(ui,/info\.left\.Size = UDim2\.fromScale\(1, 1\)/);
  assert.match(ui,/for _, item in ipairs\(info\.widgets\) do/);
+});
+test("bottom navigation captions use independent hit-safe text geometry, not padded button text",()=>{
+ assert.match(ui,/local navIconStrokes, navIconFills, navTextLabels = \{\}, \{\}, \{\}/);
+ assert.match(ui,/Name = "TabLabel"/);
+ assert.match(ui,/Position = UDim2\.fromOffset\(43, 0\)/);
+ assert.match(ui,/navTextLabels\[nav\.key\]\.Text = short/);
+ assert.doesNotMatch(ui,/button\.Text = "       " \.. short/);
+ assert.match(ui,/Name = "ColumnDivider"/);
 });
 test("five original tabs moved to fixed bottom nav with horizontal touch scroll",()=>{
  for(const key of ["ESP","AIM","PLAYER","MISC","MEMORY"])assert.ok(ui.includes('key = "'+key+'"'));
