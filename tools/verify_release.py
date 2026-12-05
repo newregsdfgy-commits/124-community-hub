@@ -275,9 +275,9 @@ def main() -> int:
               "local function aimFrame(dt)",
               "local function refreshESP()",
               "local function applyResponsiveLayout()")), failures)
-    check("Nocturne 5.0 branded header",
+    check("Nocturne 5.1 branded header",
           'Text = "NOCTURNE"' in hub and 'Text = "124 VISUALS  /  v"' in hub, failures)
-    check("Nocturne 5.0 stable visual primitives",
+    check("Nocturne 5.1 stable visual primitives",
           all(token in hub for token in (
               'Name = "NavigationOverline"',
               'Name = "ToggleActiveRail"',
@@ -287,12 +287,17 @@ def main() -> int:
               'navSlots.CanvasSize = UDim2.fromOffset(buttonWidth * 5',
               'Name = "BrandMark", Visible = true',
               'AimPinnedControlDock')), failures)
+    check("Fixed navigation caption geometry (no character-spaces layout)",
+          'Name = "TabLabel"' in hub and
+          'navTextLabels[nav.key].Text = short' in hub and
+          'Name = "AimDockCaption"' in hub and
+          'Size = UDim2.fromOffset(169, 34)' in hub, failures)
     check("Mobile wide only if there is native-size content room",
           "view.X >= 760" in hub and "view.Y >= 420" in hub, failures)
     check("Safe desktop and mobile margins",
-          "local marginX = mobile and 12 or 28" in hub and
-          "local marginY = mobile and 12 or 24" in hub and
-          "local width = math.min(850" in hub, failures)
+          "local marginX = mobile and 14 or 38" in hub and
+          "local marginY = mobile and 14 or 30" in hub and
+          "local width = math.min(820" in hub, failures)
     check("Compact layout switches to one column before truncation",
           "width - contentX - contentRight < 710" in hub, failures)
     check("New controls immediately use the visible column",
