@@ -283,6 +283,39 @@ mk("UIPadding", {PaddingLeft = UDim.new(0, 10),
 mk("UIStroke", {Color = P.border, Transparency = 0.76, Thickness = 1}, status)
 statusMessage = status
 boosterPro.uiFooter = status
+-- Animate actual footer text changes, not a timed notification worker.
+-- Text changes can arrive rapidly; only the latest transition remains active.
+local footerMotion = nil
+boosterPro.stopFooterMotion = function()
+    if footerMotion then
+        pcall(function() footerMotion:Cancel() end)
+        footerMotion = nil
+    end
+    if status.Parent then status.TextTransparency = 0 end
+end
+connect(status:GetPropertyChangedSignal("Text"), function()
+    if not alive or not status.Parent or not panel.Visible or not gui.Enabled then
+        boosterPro.stopFooterMotion()
+        return
+    end
+    boosterPro.stopFooterMotion()
+    status.TextTransparency = 0.45
+    local ok, tween = pcall(function()
+        return TweenService:Create(status,
+            TweenInfo.new(UI_TOKENS.motion.notification, Enum.EasingStyle.Quad,
+                Enum.EasingDirection.Out), {TextTransparency = 0})
+    end)
+    if ok and tween then
+        local played = pcall(function() tween:Play() end)
+        if played then footerMotion = tween
+        else
+            pcall(function() tween:Cancel() end)
+            status.TextTransparency = 0
+        end
+    else
+        status.TextTransparency = 0
+    end
+end)
 
 local mini = mk("TextButton", {
     Name = "OpenHub", Position = UDim2.new(0, 12, 0.39, 0),

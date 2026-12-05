@@ -5,7 +5,7 @@ const fs=require("node:fs");
 const gui=fs.readFileSync("src/06_gui_runtime.lua","utf8");
 const controls=fs.readFileSync("src/08_ui_controls.lua","utf8");
 test("Nocturne design has static chrome, visible brand and differentiated navigation",()=>{
-  assert.match(gui,/Nocturne UI 4\.2/);
+  assert.match(gui,/Nocturne UI 4\.3/);
   assert.match(gui,/Name = "NocturneSignature"/);
   assert.match(gui,/Name = "BrandFacet"/);
   assert.match(gui,/Text = "124 VISUALS"/);

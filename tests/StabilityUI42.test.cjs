@@ -7,7 +7,7 @@ const ui=fs.readFileSync("src/08_ui_controls.lua","utf8");
 const hud=fs.readFileSync("src/10_run_and_cleanup.lua","utf8");
 const footer=fs.readFileSync("src/09_misc_and_diagnostics.lua","utf8");
 test("dashboard is reachable through direct bar-child brand button without adding a tab",()=>{
- assert.match(gui,/Nocturne UI 4\.2/);
+ assert.match(gui,/Nocturne UI 4\.3/);
  assert.match(gui,/local emblem = mk\("TextButton", \{\s*Name = "BrandMark"/);
  assert.match(gui,/local dashboardShortcut = emblem/);
  assert.match(gui,/safeActivate\(dashboardShortcut, function\(\) showPage\("HOME"\) end\)/);
@@ -28,7 +28,7 @@ test("selection strokes animate only on page transition and clean up",()=>{
  assert.match(gui,/boosterPro\.stopNavTransitions = function\(\)/);
  assert.match(gui,/previousPage and previousPage ~= key/);
  assert.match(gui,/name == key or name == previousPage/);
- assert.match(gui,/TweenInfo\.new\(0\.20, Enum\.EasingStyle\.Quad/);
+ assert.match(gui,/TweenInfo\.new\(UI_TOKENS\.motion\.tab, Enum\.EasingStyle\.Quad/);
  assert.match(gui,/if boosterPro\.stopNavTransitions then boosterPro\.stopNavTransitions\(\) end/);
  assert.match(gui,/if boosterPro\.stopNavTransitions then pcall\(boosterPro\.stopNavTransitions\) end/);
 });

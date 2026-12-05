@@ -23,6 +23,8 @@ local function abortPartialHub()
     pcall(stopESPWatchers)
     if boosterPro.stopMenuGlow then pcall(boosterPro.stopMenuGlow) end
     if boosterPro.stopNavTransitions then pcall(boosterPro.stopNavTransitions) end
+    if boosterPro.stopUIHover then pcall(boosterPro.stopUIHover) end
+    if boosterPro.stopFooterMotion then pcall(boosterPro.stopFooterMotion) end
     for player in pairs(renderData) do pcall(deleteRender, player) end
     if boosterPro.layoutCameraConnection then
         pcall(function() boosterPro.layoutCameraConnection:Disconnect() end)
@@ -540,6 +542,9 @@ local function storeCustomSnapshot()
     end
 end
 
+-- Save debounce generation must be initialized before any UI callback.
+-- Without this, requestSave/flushConfig crash on nil + 1.
+local dirtyToken = 0
 local saveWorkerPending = false
 local saveLastRequested = nil
 flushConfig = function()
@@ -772,8 +777,8 @@ local function uiSafeView(raw)
     return raw
 end
 local TweenService = game:GetService("TweenService")
--- Nocturne UI 4.2: graphite / amethyst surfaces, accessible dashboard
--- and performance-aware motion. No new render or heartbeat animation loops.
+-- Nocturne UI 4.3 Premium Dark Edition: coherent design tokens, accessible
+-- layout and event-driven motion. No new per-frame interface workers.
 local P = {
     background = Color3.fromRGB(12, 12, 23),
     panel = Color3.fromRGB(21, 20, 35),
@@ -790,6 +795,19 @@ local P = {
     navSelected = Color3.fromRGB(67, 45, 105),
     choiceIdle = Color3.fromRGB(43, 39, 62),
     choiceSelected = Color3.fromRGB(82, 58, 125),
+}
+-- Single source of truth for new UI geometry, motion and accent details.
+-- Existing windowMetrics and component hit-box dimensions remain untouched.
+local UI_TOKENS = {
+    radius = {panel = 18, surface = 16, card = 12, action = 12, control = 12},
+    motion = {open = 0.22, tab = 0.20, toggle = 0.14, hover = 0.16,
+        notification = 0.22},
+    colors = {ice = Color3.fromRGB(117, 216, 224),
+        violet = Color3.fromRGB(185, 143, 251),
+        innerBorder = Color3.fromRGB(135, 117, 176),
+        inactiveText = Color3.fromRGB(199, 193, 221)},
+    glow = {outerIdle = 0.88, outerActive = 0.64,
+        innerIdle = 0.71, innerActive = 0.39},
 }
 -- На телефоне даже альбомный экран остаётся одноколоночным: элементы
 -- управления не должны уменьшаться до нечитабельного размера.
@@ -856,8 +874,14 @@ local panel = mk("Frame", {
     BorderSizePixel = 0,
     Active = true, ClipsDescendants = true, ZIndex = 2,
 }, gui)
-round(panel, 18)
-mk("UIStroke", {Color = P.border, Transparency = 0.18, Thickness = 1}, panel)
+round(panel, UI_TOKENS.radius.panel)
+mk("UIStroke", {Color = UI_TOKENS.colors.innerBorder,
+    Transparency = 0.42, Thickness = 1}, panel)
+-- Thin internal bevel gives depth without adding BlurEffect or extra lighting passes.
+mk("Frame", {Name = "NocturneBevel", Position = UDim2.fromOffset(18, 1),
+    Size = UDim2.new(1, -36, 0, 1), BackgroundColor3 = UI_TOKENS.colors.ice,
+    BackgroundTransparency = 0.76, BorderSizePixel = 0, Active = false,
+}, panel)
 mk("UIGradient", {Rotation = 110,
     Color = ColorSequence.new(Color3.fromRGB(33, 26, 51),
         Color3.fromRGB(11, 12, 23))}, panel)
@@ -903,16 +927,27 @@ local stopMenuGlow = function() end -- Proper stopper installed after decorative
 local function tweenPanel(toScale)
     if panelTween then panelTween:Cancel(); panelTween = nil end
     local ok, tween = pcall(function()
-        return TweenService:Create(panelScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad,
-            Enum.EasingDirection.Out), {Scale = uiBaseScale * toScale})
+        return TweenService:Create(panelScale,
+            TweenInfo.new(UI_TOKENS.motion.open, Enum.EasingStyle.Quart,
+                Enum.EasingDirection.Out), {Scale = uiBaseScale * toScale})
     end)
-    if ok and tween then panelTween = tween; tween:Play()
-    else panelScale.Scale = uiBaseScale * toScale end
+    if ok and tween then
+        local played = pcall(function() tween:Play() end)
+        if played then panelTween = tween
+        else
+            pcall(function() tween:Cancel() end)
+            panelScale.Scale = uiBaseScale * toScale
+        end
+    else
+        panelScale.Scale = uiBaseScale * toScale
+    end
 end
 local function hidePanelAnimation()
     if panelTween then panelTween:Cancel(); panelTween = nil end
     stopMenuGlow()
     if boosterPro.stopNavTransitions then boosterPro.stopNavTransitions() end
+    if boosterPro.stopUIHover then boosterPro.stopUIHover() end
+    if boosterPro.stopFooterMotion then boosterPro.stopFooterMotion() end
     panelScale.Scale = uiBaseScale
 end
 -- Static violet inner corner wash (no postprocessing or animated objects).
@@ -958,8 +993,8 @@ local glowActive = false
 local glowLong = TweenInfo.new(3.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 local glowSlow = TweenInfo.new(5.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 local function resetGlowAppearance()
-    if auraOuterStroke.Parent then auraOuterStroke.Transparency = 0.88 end
-    if auraInnerStroke.Parent then auraInnerStroke.Transparency = 0.71 end
+    if auraOuterStroke.Parent then auraOuterStroke.Transparency = UI_TOKENS.glow.outerIdle end
+    if auraInnerStroke.Parent then auraInnerStroke.Transparency = UI_TOKENS.glow.innerIdle end
     if signature.Parent then signature.BackgroundTransparency = 0.22 end
     if cornerWash.Parent then cornerWash.BackgroundTransparency = 0.88 end
 end
@@ -995,8 +1030,8 @@ local function syncGlowAnimation()
             end
         end
     end
-    addGlowTween(auraOuterStroke, glowLong, {Transparency = 0.64})
-    addGlowTween(auraInnerStroke, glowLong, {Transparency = 0.39})
+    addGlowTween(auraOuterStroke, glowLong, {Transparency = UI_TOKENS.glow.outerActive})
+    addGlowTween(auraInnerStroke, glowLong, {Transparency = UI_TOKENS.glow.innerActive})
     addGlowTween(signature, glowSlow, {BackgroundTransparency = 0.55})
     addGlowTween(cornerWash, glowSlow, {BackgroundTransparency = 0.78})
     if #glowTweens == 0 then glowActive = false end
@@ -1298,6 +1333,48 @@ local function safeActivate(control, callback)
     end
     return primary
 end
+-- One managed hover tween per button: no RenderStepped, no polling.
+-- Active only for mouse devices, not for Android touch hit-testing.
+local uiHoverEntries = {}
+local function bindHoverStroke(control, stroke, resting, focused)
+    if not UserInputService.MouseEnabled then return end
+    local entry = {stroke = stroke, idle = resting, tween = nil}
+    uiHoverEntries[#uiHoverEntries + 1] = entry
+    local function animate(transparency)
+        if not alive or not stroke.Parent then return end
+        if entry.tween then
+            pcall(function() entry.tween:Cancel() end)
+            entry.tween = nil
+        end
+        local ok, tween = pcall(function()
+            return TweenService:Create(stroke,
+                TweenInfo.new(UI_TOKENS.motion.hover, Enum.EasingStyle.Quad,
+                    Enum.EasingDirection.Out), {Transparency = transparency})
+        end)
+        if ok and tween then
+            local played = pcall(function() tween:Play() end)
+            if played then entry.tween = tween
+            else
+                pcall(function() tween:Cancel() end)
+                stroke.Transparency = transparency
+            end
+        else
+            stroke.Transparency = transparency
+        end
+    end
+    connect(control.MouseEnter, function() animate(focused) end)
+    connect(control.MouseLeave, function() animate(resting) end)
+end
+boosterPro.stopUIHover = function()
+    for _, entry in ipairs(uiHoverEntries) do
+        if entry.tween then
+            pcall(function() entry.tween:Cancel() end)
+            entry.tween = nil
+        end
+        if entry.stroke.Parent then entry.stroke.Transparency = entry.idle end
+    end
+end
+
 -- Dashboard доступен через статус; 4 основные вкладки сохраняют раздельные функции.
 local navigation = {
     {key = "HOME", label = "Overview", symbol = "⌂", hidden = true},
@@ -1873,7 +1950,7 @@ local function showPage(key)
             and (name == key or name == previousPage) then
             local ok, tween = pcall(function()
                 return TweenService:Create(outline,
-                    TweenInfo.new(0.20, Enum.EasingStyle.Quad,
+                    TweenInfo.new(UI_TOKENS.motion.tab, Enum.EasingStyle.Quad,
                         Enum.EasingDirection.Out), {Transparency = desired})
             end)
             if ok and tween then

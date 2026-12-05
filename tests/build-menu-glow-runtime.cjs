@@ -11,6 +11,7 @@ local failCreate, failPlay = false, false
 local alive = true
 local state = {performanceMode="AUTO",performanceGuard=false}
 local perfCounters = {guard={level=0}}
+local UI_TOKENS = {glow={outerIdle=0.88,innerIdle=0.71,outerActive=0.64,innerActive=0.39}}
 local Enum = {EasingStyle={Sine="Sine"},EasingDirection={InOut="InOut"}}
 local TweenInfo = {new=function(duration,style,direction,repeats,reverses)
     assert(repeats == -1 and reverses == true,"looping tween must be engine-owned")

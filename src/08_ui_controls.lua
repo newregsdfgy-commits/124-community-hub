@@ -50,7 +50,7 @@ local function addToggle(page, title, description, key, onChanged)
         AutoButtonColor = false, Text = "",
     }, columnFor(page))
     registerWidget(page, row)
-    round(row, 12)
+    round(row, UI_TOKENS.radius.control)
     local rowBorder = mk("UIStroke", {Color = P.border, Transparency = 0.57, Thickness = 1}, row)
     local activeAccent = mk("Frame", {
         Name = "ToggleActiveRail", BackgroundColor3 = P.accent,
@@ -87,12 +87,17 @@ local function addToggle(page, title, description, key, onChanged)
     }, row)
     round(pill, 11)
     local pillBorder = mk("UIStroke", {Color = P.border, Transparency = 0.62, Thickness = 1}, pill)
+    -- Low-cost highlight: a static stroke, not a second animated overlay.
+    local switchHalo = mk("UIStroke", {Color = UI_TOKENS.colors.ice,
+        Transparency = 0.95, Thickness = 2}, pill)
     local knob = mk("Frame", {
         Name = "Knob", Position = UDim2.fromOffset(2, 2),
         Size = UDim2.fromOffset(18, 18),
         BackgroundColor3 = Color3.fromRGB(235, 230, 245), BorderSizePixel = 0,
     }, pill)
     round(knob, 9)
+    local knobBorder = mk("UIStroke", {Color = P.background,
+        Transparency = 0.68, Thickness = 1}, knob)
     local knobTween = nil
     local function update(animate)
         if not row.Parent then return end
@@ -104,13 +109,17 @@ local function addToggle(page, title, description, key, onChanged)
         if knobTween then pcall(function() knobTween:Cancel() end); knobTween = nil end
         if animate == true then
             local okTween, tween = pcall(function()
-                return TweenService:Create(knob, TweenInfo.new(0.14,
+                return TweenService:Create(knob, TweenInfo.new(UI_TOKENS.motion.toggle,
                     Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
                     {Position = targetPosition})
             end)
             if okTween and tween then
-                knobTween = tween
-                tween:Play()
+                local played = pcall(function() tween:Play() end)
+                if played then knobTween = tween
+                else
+                    pcall(function() tween:Cancel() end)
+                    knob.Position = targetPosition
+                end
             else
                 knob.Position = targetPosition
             end
@@ -121,6 +130,8 @@ local function addToggle(page, title, description, key, onChanged)
             or Color3.fromRGB(222, 219, 235)
         pillBorder.Color = enabled and P.accent or P.border
         pillBorder.Transparency = enabled and 0.17 or 0.64
+        switchHalo.Transparency = enabled and 0.73 or 0.96
+        knobBorder.Transparency = enabled and 0.40 or 0.68
         rowBorder.Color = enabled and P.accent or P.border
         rowBorder.Transparency = enabled and 0.30 or 0.66
     end
@@ -282,8 +293,10 @@ local function addButton(page, text, description, handler)
         Text = "", AutoButtonColor = true, BorderSizePixel = 0,
     }, columnFor(page))
     registerWidget(page, button)
-    round(button, 12)
-    mk("UIStroke", {Color = P.border, Transparency = 0.56, Thickness = 1}, button)
+    round(button, UI_TOKENS.radius.action)
+    local buttonBorder = mk("UIStroke", {Color = P.border,
+        Transparency = 0.56, Thickness = 1}, button)
+    bindHoverStroke(button, buttonBorder, 0.56, 0.25)
     mk("Frame", {
         Name = "ActionAccent", BackgroundColor3 = P.accent, BorderSizePixel = 0,
         BackgroundTransparency = 0.15, Position = UDim2.fromOffset(5, 18),
@@ -326,7 +339,7 @@ local function addSlider(page, title, description, key, minValue, maxValue, step
         BackgroundColor3 = P.tile, BorderSizePixel = 0,
     }, columnFor(page))
     registerWidget(page, container)
-    round(container, 12)
+    round(container, UI_TOKENS.radius.card)
     mk("UIStroke", {Color = P.border, Transparency = 0.56, Thickness = 1}, container)
     mk("UIGradient", {Rotation = 0,
         Color = ColorSequence.new(Color3.fromRGB(44, 37, 64),
