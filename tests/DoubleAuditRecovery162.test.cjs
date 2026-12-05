@@ -23,8 +23,8 @@ test("Booster FIFO faults do not kill queue owner or bypass bounded repair",()=>
  const end=queue.indexOf("for _, property in ipairs(lightingProperties)",start);
  assert.ok(start>=0&&end>start);
  const fragment=queue.slice(start,end);
- assert.match(fragment,/local processedOK, processErr = pcall\(function\(\)/);
- assert.match(fragment,/if obj.Parent then optimizeObject\(obj\) end/);
+ assert.match(fragment,/if not boosterPro\.queuedProcessed\[obj\] and obj\.Parent then/);
+ assert.match(fragment,/local processedOK, processErr = pcall\(optimizeObject, obj\)/);
  assert.match(fragment,/if not processedOK then/);
  assert.match(fragment,/boosterPro.queueDropped = boosterPro.queueDropped \+ 1/);
  assert.match(fragment,/queueDropped > boosterPro.repairCoveredDrops/);
