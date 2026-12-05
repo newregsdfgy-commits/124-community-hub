@@ -1,3 +1,17 @@
+# RV_STATE — 2026-12-05 / ULTRA PERFORMANCE AUDIT (v1.6.2)
+
+- Baseline code `e0aa2a4b71e879b529e367dc7372c279da13083a`; rollback `backup-v162-before-perf-audit-20261205`.
+- **Both passes recorded before source fixes:** `AUDIT_PERF1_20261205.md`, `AUDIT_PERF2_20261205.md`. Full follow-up and third control audit: `AUDIT_PERF_RESULT_20261205.md`.
+- Optimized Noclip steady-state 30Hz per-part read/write/Parent guards by sharing protected property functions; preserved the same snapshots and readback behavior.
+- Changed Booster protected avatar restoration from `table.remove(queue,1)` to indexed FIFO with cursor reset/compaction; bound outer loop to a maximum of 16 tiny models between yields.
+- Aura rate update no longer builds four temporary tables per tick; original particle rates and quality preserved.
+- Source edits: `src/04_lighting_and_booster.lua`, `src/05_player_visuals.lua`, `src/08_ui_controls.lua`, `src/09_misc_and_diagnostics.lua`. Bundles `Hub.lua` / `Visuals.lua` regenerated; launcher and Android UI unchanged.
+- **Verified production code `f26e0da752fe51122dd5dbb9aabaff09f44987b7`**: [release #47536035228](https://github.com/newregsdfgy-commits/124-community-hub/actions/runs/47536035228) SUCCESS, [full Luau #47536035238](https://github.com/newregsdfgy-commits/124-community-hub/actions/runs/47536035238) SUCCESS. 91/91 static, 215/215 Node, Luau compile and source-extracted Noclip (128 parts×120) / Avatar FIFO (321 models) PASS.
+- **No Roblox FPS, p99, 1% low, GPU, actual heap or device soak measurements**. No FPS improvement claimed.
+- Start remains: `loadstring(game:HttpGet("https://raw.githubusercontent.com/newregsdfgy-commits/124-community-hub/v1.6.2-esp-aim-stability-test/Start.lua"))()`.
+
+---
+
 # RV_STATE — 2026-12-05 / v1.6.2 SECOND DOUBLE AUDIT
 
 - Baseline code `f904d85568c5a6a4f3de706c92d02f5416a05e1d`; rollback branch `backup-v162-before-audit2-20261205`.
