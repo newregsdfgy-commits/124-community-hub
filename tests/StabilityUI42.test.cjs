@@ -7,7 +7,7 @@ const ui=fs.readFileSync("src/08_ui_controls.lua","utf8");
 const hud=fs.readFileSync("src/10_run_and_cleanup.lua","utf8");
 const footer=fs.readFileSync("src/09_misc_and_diagnostics.lua","utf8");
 test("dashboard is reachable through original brand button and settings via new header",()=>{
- assert.match(gui,/Nocturne UI 5\.0/);
+ assert.match(gui,/Nocturne UI 5\.1/);
  assert.match(gui,/local emblem = mk\("TextButton", \{\s*Name = "BrandMark"/);
  assert.match(gui,/local dashboardShortcut = emblem/);
  assert.match(gui,/safeActivate\(dashboardShortcut, function\(\) showPage\("HOME"\) end\)/);
