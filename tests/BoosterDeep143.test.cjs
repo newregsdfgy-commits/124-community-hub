@@ -19,7 +19,8 @@ test("version and bundle remain aligned",()=>{
     assert.equal(release,read("Visuals.lua"));
 });
 test("Booster monitors actual writes instead of assuming success",()=>{
-    assert.match(booster,/local checked, applied = pcall\(function\(\) return obj\[key\] end\)/);
+    assert.match(booster,/local checked, applied = pcall\(readGraphicsProperty, obj, key\)/);
+    assert.match(booster,/local wrote = pcall\(writeGraphicsProperty, obj, key, target\)/);
     assert.match(booster,/if checked and applied ~= current then/);
     assert.match(booster,/written\[key\] = applied/);
     assert.match(booster,/elseif wrote and not checked then/);
