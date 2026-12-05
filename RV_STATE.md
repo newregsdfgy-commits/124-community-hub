@@ -1,3 +1,16 @@
+# RV_STATE — 2026-12-06 / NOCTURNE UI 5.1 SCREENSHOT CORRECTIONS
+
+**Reason:** User screenshot from Nocturne 5.0 showed bottom tab labels colliding with icons, almost-black and inconsistent content surfaces, bright vertical scroll rails, oversized full-width purple AIM bar and heavyweight footer.
+
+- **Source/UI fixes:** `src/06_gui_runtime.lua` separate vector `NavIcon` + independent `TabLabel` with x=43px reserved offset (no TextButton padding with character spaces), reliable active colors, graphite palette with readable contrast, restrained 2px scrollbar and faint `ColumnDivider`, desktop width maximum reduced from 850 to 820 px and desktop margins increased; `src/08_ui_controls.lua` compact right-aligned native `AimPinnedSwitch` (169×34px) instead of full-width AIM banner, readable status dot / label, consistent graphite card gradients; `src/09_misc_and_diagnostics.lua` status-footer text with no large solid background or heavy border.
+- **Preserved behavior:** native ESP/AIM/Player/Misc/Memory pages, click/raycast input fallbacks, pinned AIM wiring, user state/config persistence, sliders/touch, dashboard and on-hide cleanup. Only three original `src` modules changed; `Hub.lua` and `Visuals.lua` regenerated from all 12 modules, byte-identical.
+- **Rollback:** `backup-pre-nocturne-ui-51-20261206` at baseline commit `b73afd0b47a34e57aba5d4c956f0be0b3fddba80`; `main` unchanged.
+- **Last validated source/test commit:** `e62be77be4cfbdbc40375e718d017ec5e7fdad2f`.
+- **CI:** [release integrity #47573201544](https://github.com/newregsdfgy-commits/124-community-hub/actions/runs/47573201544) **SUCCESS, 92/92**; [full workflow #47573201642](https://github.com/newregsdfgy-commits/124-community-hub/actions/runs/47573201642) **SUCCESS, 217/217 Node tests and all official Luau compiler / runtime tests**, including pinned AIM click handling and 12 desktop/mobile viewport checks.
+- **Important limitation:** this is a code-based repair of issues **identified in the user screenshot**. No real Roblox Studio GUI render, visual before/after screenshot, physical Android QA or FPS measurements were performed. Client review is still required; no pixel-perfect claims.
+
+---
+
 # RV_STATE — 2026-12-06 / NOCTURNE UI 5.0 ZENIN-REFERENCE OVERHAUL
 
 - Directly updated the existing `src/06_gui_runtime.lua` shell/navigation/desktop+mobile layout, `src/08_ui_controls.lua` visual control geometry, and `src/09_misc_and_diagnostics.lua` status-footer placement. Rebuilt `Hub.lua` and `Visuals.lua` from all 12 modules, byte-identical.
