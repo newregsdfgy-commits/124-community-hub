@@ -12,7 +12,8 @@ local now = 1
 local os={clock=function()return now end}
 local alive=true
 local Enum={UserInputType={Keyboard="Keyboard",MouseButton1="MouseButton1",Touch="Touch"},
-    Font={GothamBold="GothamBold"}}
+    Font={GothamBold="GothamBold",GothamSemibold="GothamSemibold",GothamMedium="GothamMedium"},
+    TextXAlignment={Left="Left"},TextTruncate={AtEnd="AtEnd"}}
 local Color3={fromRGB=function(r,g,b)return {r=r,g=g,b=b}end}
 local UDim2={new=function(...)return {...}end,fromOffset=function(...)return {...}end}
 local function signal()
