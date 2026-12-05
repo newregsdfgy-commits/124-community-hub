@@ -33,6 +33,7 @@ end
 local pageHeader={Text=""}
 local pageSubHeader={Text=""}
 local navStrokeTweens={}
+local navIconStrokes,navIconFills={},{}
 local sliderDrag={}
 local captureAimKey=true
 local repaints=0
