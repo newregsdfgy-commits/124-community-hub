@@ -305,6 +305,7 @@ function boosterPro.stopWatchingPlayers()
     end
     table.clear(boosterPro.protectedNames)
 end
+bootLifecycle.hooks[#bootLifecycle.hooks + 1] = boosterPro.stopWatchingPlayers
 for _, person in ipairs(perfCounters.roster) do boosterPro.watchPlayer(person) end
 connect(Players.PlayerAdded, boosterPro.watchPlayer)
 connect(Players.PlayerRemoving, boosterPro.unwatchPlayer)
