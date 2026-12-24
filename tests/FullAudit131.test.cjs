@@ -14,7 +14,7 @@ const hub = read("Hub.lua"), visuals = read("Visuals.lua"), start = read("Start.
 
 test("compiled release matches version and 12 modules", () => {
   assert.match(config, /Version = "1\.6\.2"/);
-  assert.match(start, /v1\.6\.2-esp-aim-stability-test\/Visuals\.lua/);
+  assert.match(start, /820cc94eb51a152d9d36270cb99bb444cb4093f3\/Visuals\.lua/);
   assert.match(start, /Version = "1\.6\.2"/);
   assert.equal(hub, visuals);
   const names = ["00_config", "01_access_gate", "02_state_and_services",
