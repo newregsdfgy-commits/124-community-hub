@@ -12,7 +12,7 @@ const hub=read("Hub.lua");
 test("v1.6.2 compact release and exact branch-pinned loader",()=>{
  assert.equal(hub,read("Visuals.lua"));
  assert.match(hub,/Version = "1\.6\.2"/);
- assert.ok(launcher.includes("v1.6.2-esp-aim-stability-test/Visuals.lua"));
+ assert.ok(launcher.includes("820cc94eb51a152d9d36270cb99bb444cb4093f3/Visuals.lua"));
 });
 test("billboard bounds reduced by at least a third in each dimension",()=>{
  assert.match(config,/EspLabelWidth = 116/);
