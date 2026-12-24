@@ -3976,16 +3976,18 @@ connect(LocalPlayer.CharacterRemoving, function(character)
 end)
 bindRecoilCharacter(LocalPlayer.Character)
 
+-- No Spread attribute polling belongs to the scheduled maintenance worker,
+-- not the camera/render callback. Event-driven Tool watchers remain unchanged.
+function controller.spread.poll()
+    if not alive or not state.noSpread or not recoilTool
+        or recoilTool.Parent ~= LocalPlayer.Character then return end
+    local now = os.clock()
+    if now < controller.spread.nextCheckAt then return end
+    controller.spread.nextCheckAt = now + CONFIG.SpreadVerificationSeconds
+    queueSpreadRefresh()
+end
+
 local function recoilFrame(dt)
-    -- No Spread не зависит от состояния компенсации камеры.
-    if alive and state.noSpread and recoilTool
-        and recoilTool.Parent == LocalPlayer.Character then
-        local now = os.clock()
-        if now >= controller.spread.nextCheckAt then
-            controller.spread.nextCheckAt = now + CONFIG.SpreadVerificationSeconds
-            queueSpreadRefresh() -- Avoid heavy scanning in RenderStep.
-        end
-    end
     -- OFF: нулевые вычисления углов камеры.
     -- После включения первый кадр записывает базу, не компенсируя
     -- несуществующий скачок на границе состояний.
@@ -10858,6 +10860,14 @@ task.spawn(function()
             end
         elseif aimTarget then
             aimPro.reset()
+        end
+        -- Reuse the same off-render scheduler for NoSpread verification.
+        if state.noSpread then
+            local ok, err = pcall(recoil.spread.poll)
+            if not ok and os.clock() - aimScanErrorAt >= 3 then
+                aimScanErrorAt = os.clock()
+                warn("[124 Visuals] Spread scheduler: " .. tostring(err))
+            end
         end
         task.wait(engaged and (state.performanceGuard
             and (perfCounters.guard.level >= 2 and 0.10 or 0.075)
