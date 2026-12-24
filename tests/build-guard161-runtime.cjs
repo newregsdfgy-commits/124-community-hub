@@ -7,7 +7,9 @@ function block(s,start,end){
  if(a<0||b<a)throw Error("source missing: "+start);
  return s.slice(a,b);
 }
-const guard=block(state,"perfCounters.guard = {","-- Optional per-call wall-time instrumentation.");
+// Guard161 validates the transition/hysteresis state machine only.
+// Scene effect ownership is tested separately by GuardWorld163.luau.
+const guard=block(state,"perfCounters.guard = {","-- Optional, reversible world-FX relief.");
 const limit=block(esp,"local function espLimit()","-- StreamingEnabled may give us");
 const luau=`local now = 0
 local os = {clock = function() return now end}
