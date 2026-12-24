@@ -505,7 +505,8 @@ local function refreshESP()
             local invalid = player.Parent ~= Players or item.character ~= player.Character
                 or not isLive(item.highlight) or not isLive(item.billboard)
             local expired = item.inactiveSince
-                and (now - item.inactiveSince >= CONFIG.EspCacheIdleSeconds)
+                and (now - item.inactiveSince >= (state.performanceGuard
+                    and 6.0 or CONFIG.EspCacheIdleSeconds))
             if invalid or expired or cached >= CONFIG.EspCacheMaxExtra then
                 deleteRender(player)
             else
@@ -538,6 +539,11 @@ function perfCounters.espVisual.eventCooldown()
         if state.espRangeMeters >= CONFIG.EspLongRangeMeters then
             return math.max(CONFIG.EspEventMinSeconds, CONFIG.EspLongScanSeconds)
         end
+    end
+    if state.performanceGuard then
+        return math.max(CONFIG.EspEventMinSeconds,
+            perfCounters.guard.level >= 2 and 0.60
+            or perfCounters.guard.level == 1 and 0.42 or 0.24)
     end
     return CONFIG.EspEventMinSeconds
 end
