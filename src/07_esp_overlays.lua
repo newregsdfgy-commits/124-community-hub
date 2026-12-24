@@ -25,7 +25,8 @@ local function refreshTracers()
         return
     end
     local viewportSize = camera.ViewportSize
-    local source = Vector2.new(viewportSize.X * 0.5, 12)
+    -- Scalar geometry avoids temporary Vector2 objects for every target.
+    local sourceX, sourceY = viewportSize.X * 0.5, 12
     local myCharacter = LocalPlayer.Character
     local _, myRoot = espParts(myCharacter)
     if not myRoot then
@@ -35,7 +36,8 @@ local function refreshTracers()
         end
         return
     end
-    local radiusStuds = math.min(state.espRangeMeters, state.espTracerMaxMeters) / CONFIG.StudMeters
+    local radiusStuds = math.min(perfCounters.guard.effectiveDistance(),
+        state.espTracerMaxMeters) / CONFIG.StudMeters
     local radiusSquared = radiusStuds * radiusStuds
     for player, data in pairs(renderData) do
         local ch = data.character
@@ -59,15 +61,14 @@ local function refreshTracers()
                     BorderSizePixel = 0, ZIndex = 1,
                 }, tracerGui)
             end
-            local goal2d = Vector2.new(screenPosition.X, screenPosition.Y)
-            local vector = goal2d - source
-            local length = vector.Magnitude
+            local dx, dy = screenPosition.X - sourceX, screenPosition.Y - sourceY
+            local length = math.sqrt(dx * dx + dy * dy)
             setIfDifferent(data.tracer, "Visible", length > 2)
             if length > 2 then
                 setIfDifferent(data.tracer, "Size", UDim2.fromOffset(length, 1))
                 setIfDifferent(data.tracer, "Position",
-                    UDim2.fromOffset((goal2d.X + source.X) / 2, (goal2d.Y + source.Y) / 2))
-                setIfDifferent(data.tracer, "Rotation", math.deg(math.atan2(vector.Y, vector.X)))
+                    UDim2.fromOffset(sourceX + dx * 0.5, sourceY + dy * 0.5))
+                setIfDifferent(data.tracer, "Rotation", math.deg(math.atan2(dy, dx)))
                 setIfDifferent(data.tracer, "BackgroundColor3", getPlayerColor(player))
             end
         elseif data.tracer then
@@ -180,7 +181,8 @@ local function refreshShapes()
         return
     end
     local activeCount, active = 0, perfCounters.espVisual.active
-    local radiusStuds = math.min(state.espRangeMeters, state.espBoxMaxMeters) / CONFIG.StudMeters
+    local radiusStuds = math.min(perfCounters.guard.effectiveDistance(),
+        state.espBoxMaxMeters) / CONFIG.StudMeters
     local radiusSquared = radiusStuds * radiusStuds
     -- ESP 2.1: performance tiers may reduce draw Hz and new GUI quotas,
     -- but must never evict a valid box merely because FPS crossed a boundary.
