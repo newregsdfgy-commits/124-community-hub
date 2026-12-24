@@ -543,6 +543,7 @@ local function shutdownRecoilControl()
     disconnectRecoilConnections(recoilCharacterConnections)
     equipRecoilTool(nil)
 end
+bootLifecycle.hooks[#bootLifecycle.hooks + 1] = shutdownRecoilControl
 
 connect(LocalPlayer.CharacterAdded, bindRecoilCharacter)
 connect(LocalPlayer.CharacterRemoving, function(character)
