@@ -553,16 +553,18 @@ connect(LocalPlayer.CharacterRemoving, function(character)
 end)
 bindRecoilCharacter(LocalPlayer.Character)
 
+-- No Spread attribute polling belongs to the scheduled maintenance worker,
+-- not the camera/render callback. Event-driven Tool watchers remain unchanged.
+function controller.spread.poll()
+    if not alive or not state.noSpread or not recoilTool
+        or recoilTool.Parent ~= LocalPlayer.Character then return end
+    local now = os.clock()
+    if now < controller.spread.nextCheckAt then return end
+    controller.spread.nextCheckAt = now + CONFIG.SpreadVerificationSeconds
+    queueSpreadRefresh()
+end
+
 local function recoilFrame(dt)
-    -- No Spread не зависит от состояния компенсации камеры.
-    if alive and state.noSpread and recoilTool
-        and recoilTool.Parent == LocalPlayer.Character then
-        local now = os.clock()
-        if now >= controller.spread.nextCheckAt then
-            controller.spread.nextCheckAt = now + CONFIG.SpreadVerificationSeconds
-            queueSpreadRefresh() -- Avoid heavy scanning in RenderStep.
-        end
-    end
     -- OFF: нулевые вычисления углов камеры.
     -- После включения первый кадр записывает базу, не компенсируя
     -- несуществующий скачок на границе состояний.
