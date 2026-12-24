@@ -7,7 +7,8 @@ const config=fs.readFileSync("src/00_config.lua","utf8");
 const state=fs.readFileSync("src/02_state_and_services.lua","utf8");
 test("nearest distance wins even if farther target is nearer crosshair",()=>{
   assert.match(aim,/local distanceSquared = offset:Dot\(offset\)/);
-  assert.match(aim,/humanoid = hum, pixelsSquared = pixelSquared, distanceSquared = distanceSquared/);
+  assert.match(aim,/candidate\.humanoid = hum/);
+  assert.match(aim,/candidate\.pixelsSquared, candidate\.distanceSquared = pixelSquared, distanceSquared/);
   const score=aim.slice(aim.indexOf("local function aimCandidateBefore(a, b)"),
                         aim.indexOf("local function findAimTarget(camera)"));
   assert.ok(score.indexOf("a.distanceSquared ~= b.distanceSquared") <
