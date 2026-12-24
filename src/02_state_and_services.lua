@@ -19,7 +19,8 @@ local state = {
     espColorPreset = "TEAM", -- TEAM / GOLD / GREEN / WHITE
     espLineThickness = 1, -- Новая тонкая графика по умолчанию.
     performanceMode = "AUTO", -- AUTO / ECO / QUALITY
-    performanceGuard = false, -- Opt-in; only reduces ESP visuals, never AIM.
+    performanceGuard = false, -- Opt-in adaptive render/scene load control; AIM steering stays full-rate.
+    guardWorldFx = true, -- When Guard is ON, optionally simplify scene effects (reversible).
     moduleCpuMonitor = false, -- Opt-in instrumentation: no os.clock per module if OFF.
     lazyLoading = true, -- Deferred ESP ScreenGui: create only on first use.
     sessionDiagnostics = false, -- Анализ LogService только по запросу.
@@ -150,11 +151,12 @@ local refreshToggles = {}
 local refreshChoices = {}
 local measuredFps = 60
 local perfCounters = {espCount = 0, shapeCount = 0, aimScanMs = 0}
-perfCounters.guard = {level = 0, low = 0, critical = 0, good = 0, changed = 0}
+perfCounters.guard = {level = 0, low = 0, critical = 0, good = 0, changed = 0, maxDistance = nil}
 function perfCounters.guard.reset()
     local g = perfCounters.guard
     g.level, g.low, g.critical, g.good = 0, 0, 0, 0
     g.changed = os.clock()
+    g.maxDistance = state.performanceGuard and CONFIG.GuardMaxRenderMetersL0 or nil
 end
 function perfCounters.guard.update(fps, spikes)
     local g = perfCounters.guard
@@ -192,12 +194,267 @@ function perfCounters.guard.update(fps, spikes)
         g.level, g.changed = nextLevel, now
         g.low, g.critical, g.good = 0, 0, 0
     end
+    g.maxDistance = g.level == 2 and CONFIG.GuardMaxRenderMetersL2
+        or g.level == 1 and CONFIG.GuardMaxRenderMetersL1
+        or CONFIG.GuardMaxRenderMetersL0
 end
 function perfCounters.guard.description()
     local g = perfCounters.guard
-    return state.performanceGuard and ("Guard ON | Visual limit L" .. g.level)
-        or "Guard OFF | manual performance mode"
+    return state.performanceGuard
+        and ("Guard ON | L" .. g.level .. " | ESP ≤"
+            .. tostring(g.maxDistance or CONFIG.GuardMaxRenderMetersL0) .. "m | FX "
+            .. (state.guardWorldFx and "ON" or "OFF"))
+        or "Guard OFF | original visual settings"
 end
+function perfCounters.guard.effectiveDistance()
+    if state.performanceGuard then
+        return math.min(state.espRangeMeters,
+            perfCounters.guard.maxDistance or CONFIG.GuardMaxRenderMetersL0)
+    end
+    return state.espRangeMeters
+end
+-- Optional, reversible world-FX relief. No permanent scene edits,
+-- no Descendants scan on a render callback, and no Drawing API dependency.
+perfCounters.guard.world = (function()
+    local world = {
+        enabled = false, level = -1, generation = 0, restoring = false,
+        saved = setmetatable({}, {__mode = "k"}),
+        known = setmetatable({}, {__mode = "k"}),
+        queue = {}, first = 1, last = 0, queued = setmetatable({}, {__mode = "k"}),
+        draining = false, scanRunning = false, watchers = {},
+        shadowOriginal = nil, shadowOwned = false, modified = 0,
+    }
+    -- Only decorative graphics, never character equipment or terrain geometry.
+    local classLevel = {
+        BloomEffect = 1, BlurEffect = 1, SunRaysEffect = 1,
+        DepthOfFieldEffect = 1, ColorCorrectionEffect = 1,
+        ParticleEmitter = 2, Trail = 2, Beam = 2,
+        Smoke = 2, Fire = 2, Sparkles = 2,
+    }
+    local function characterOwned(object)
+        if boosterPro.playerFxOwned[object] then return true end
+        local ancestor = object.Parent
+        while ancestor and ancestor ~= Workspace and ancestor ~= Lighting do
+            if ancestor:IsA("Model") and ancestor:FindFirstChildOfClass("Humanoid") then
+                return true
+            end
+            ancestor = ancestor.Parent
+        end
+        return false
+    end
+    local function restoreEffect(object)
+        local record = world.saved[object]
+        if not record then return end
+        if not object.Parent then
+            world.saved[object] = nil
+            return
+        end
+        local ok = pcall(function()
+            if object.Enabled == false then object.Enabled = record.original end
+            if object.Enabled ~= record.original then error("Guard FX restore mismatch") end
+        end)
+        if ok then world.saved[object] = nil end
+    end
+    local function applyEffect(object)
+        local level = classLevel[object.ClassName]
+        if not level then return end
+        world.known[object] = true
+        if not object.Parent then
+            world.known[object], world.saved[object] = nil, nil
+            return
+        end
+        if not world.enabled or world.level < level or characterOwned(object) then
+            restoreEffect(object)
+            return
+        end
+        local ok, current = pcall(function() return object.Enabled end)
+        if not ok or current ~= true then return end
+        if not world.saved[object] then
+            world.saved[object] = {original = true}
+        end
+        local wrote = pcall(function() object.Enabled = false end)
+        local checked, actual = pcall(function() return object.Enabled end)
+        if wrote and checked and actual == false then
+            world.modified = world.modified + 1
+        end
+        -- Preserve the snapshot even if a setter mutates and then throws.
+    end
+    local function shadowApply()
+        if not world.enabled or state.fullbright or state.booster then return end
+        local ok, current = pcall(function() return Lighting.GlobalShadows end)
+        if not ok then return end
+        if current == true then
+            if world.shadowOriginal == nil then world.shadowOriginal = true end
+            pcall(function() Lighting.GlobalShadows = false end)
+            world.shadowOwned = true
+        end
+    end
+    local function shadowRestore()
+        if world.shadowOriginal == nil then return end
+        if state.fullbright or state.booster then return end
+        local ok, done = pcall(function()
+            if world.shadowOwned and Lighting.GlobalShadows == false then
+                Lighting.GlobalShadows = world.shadowOriginal
+            end
+            return Lighting.GlobalShadows == world.shadowOriginal
+        end)
+        if ok and done then
+            world.shadowOriginal = nil
+            world.shadowOwned = false
+        end
+    end
+    local function drain()
+        if world.draining then return end
+        world.draining = true
+        local generation = world.generation
+        task.spawn(function()
+            local count, started = 0, os.clock()
+            while world.enabled and generation == world.generation
+                and world.first <= world.last do
+                local index = world.first
+                local object = world.queue[index]
+                world.queue[index] = nil
+                world.first = index + 1
+                world.queued[object] = nil
+                if object and object.Parent then
+                    local ok, err = pcall(applyEffect, object)
+                    if not ok then warn("[124 Guard] FX: " .. tostring(err)) end
+                end
+                count = count + 1
+                if count >= CONFIG.GuardFxBatch
+                    or os.clock() - started >= CONFIG.GuardFxSliceSeconds then
+                    count, started = 0, os.clock()
+                    task.wait()
+                end
+            end
+            table.clear(world.queue)
+            table.clear(world.queued)
+            world.first, world.last, world.draining = 1, 0, false
+        end)
+    end
+    local function enqueue(object)
+        if not world.enabled or not object
+            or not classLevel[object.ClassName] or world.queued[object] then return end
+        world.last = world.last + 1
+        world.queue[world.last] = object
+        world.queued[object] = true
+        drain()
+    end
+    local function scanExisting()
+        if world.scanRunning then return end
+        world.scanRunning = true
+        local generation = world.generation
+        task.spawn(function()
+            -- Depth-first bounded walk, never GetDescendants() or a per-frame scan.
+            local stack = {Workspace, Lighting}
+            local count, started = 0, os.clock()
+            while world.enabled and world.generation == generation and #stack > 0 do
+                local parent = stack[#stack]
+                stack[#stack] = nil
+                if parent and parent.Parent then
+                    if classLevel[parent.ClassName] then enqueue(parent) end
+                    local skip = parent:IsA("Model")
+                        and parent:FindFirstChildOfClass("Humanoid") ~= nil
+                    if not skip then
+                        local ok, children = pcall(parent.GetChildren, parent)
+                        if ok then
+                            for i = 1, #children do stack[#stack + 1] = children[i] end
+                        end
+                    end
+                end
+                count = count + 1
+                if count >= CONFIG.GuardFxBatch
+                    or os.clock() - started >= CONFIG.GuardFxSliceSeconds then
+                    count, started = 0, os.clock()
+                    task.wait()
+                end
+            end
+            world.scanRunning = false
+        end)
+    end
+    local function restoreAll()
+        if world.restoring then return end
+        world.restoring = true
+        task.spawn(function()
+            local count, started = 0, os.clock()
+            for object in pairs(world.saved) do
+                restoreEffect(object)
+                count = count + 1
+                if count >= CONFIG.GuardFxBatch
+                    or os.clock() - started >= CONFIG.GuardFxSliceSeconds then
+                    count, started = 0, os.clock()
+                    task.wait()
+                end
+            end
+            shadowRestore()
+            world.restoring = false
+            if alive and state.performanceGuard and state.guardWorldFx then
+                world.sync()
+            end
+        end)
+    end
+    function world.sync()
+        local desired = alive and state.performanceGuard and state.guardWorldFx
+        if not desired then
+            if world.enabled then
+                world.enabled = false
+                world.generation = world.generation + 1
+                for _, conn in ipairs(world.watchers) do
+                    pcall(function() conn:Disconnect() end)
+                end
+                table.clear(world.watchers)
+                table.clear(world.queue)
+                table.clear(world.queued)
+                world.first, world.last, world.draining = 1, 0, false
+                restoreAll()
+            elseif world.shadowOriginal ~= nil then
+                shadowRestore()
+            end
+            return
+        end
+        if world.restoring then return end
+        if not world.enabled then
+            world.enabled = true
+            world.generation = world.generation + 1
+            world.level = perfCounters.guard.level
+            world.watchers[1] = Workspace.DescendantAdded:Connect(enqueue)
+            world.watchers[2] = Lighting.DescendantAdded:Connect(enqueue)
+            scanExisting()
+        elseif world.level ~= perfCounters.guard.level then
+            world.level = perfCounters.guard.level
+            -- Existing decorative objects are cached with weak keys; rescan
+            -- only those, rather than traversing Workspace on every level.
+            for object in pairs(world.known) do enqueue(object) end
+        end
+        shadowApply()
+    end
+    function world.shutdown()
+        world.enabled = false
+        world.generation = world.generation + 1
+        for _, conn in ipairs(world.watchers) do
+            pcall(function() conn:Disconnect() end)
+        end
+        table.clear(world.watchers)
+        table.clear(world.queue)
+        table.clear(world.queued)
+        world.first, world.last = 1, 0
+        -- Cleanup may yield, as the existing Booster restoration already does.
+        local count, started = 0, os.clock()
+        for object in pairs(world.saved) do
+            restoreEffect(object)
+            count = count + 1
+            if count >= CONFIG.GuardFxBatch
+                or os.clock() - started >= CONFIG.GuardFxSliceSeconds then
+                count, started = 0, os.clock()
+                task.wait()
+            end
+        end
+        shadowRestore()
+    end
+    return world
+end)()
+bootLifecycle.hooks[#bootLifecycle.hooks + 1] = perfCounters.guard.world.shutdown
+
 -- Optional per-call wall-time instrumentation. No timers, tracing or
 -- collections when disabled. Samples are not a whole-process CPU percentage.
 perfCounters.cpu = {entries = {}, keys = {
