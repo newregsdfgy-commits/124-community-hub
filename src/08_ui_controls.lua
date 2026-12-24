@@ -1170,13 +1170,15 @@ function movement.recordPart(obj)
     if not obj:IsA("BasePart") then return true end
     local readOK, collides = pcall(movement.readCollision, obj)
     if not readOK then return false end
-    if movement.collisionOriginals[obj] == nil then
-        movement.collisionOriginals[obj] = collides
-    end
     if collides then
+        -- A game-side change from false to true supersedes our old baseline.
+        movement.collisionOriginals[obj] = true
         pcall(movement.disableCollision, obj)
         local checked, after = pcall(movement.readCollision, obj)
         return checked and after == false
+    end
+    if movement.collisionOriginals[obj] == nil then
+        movement.collisionOriginals[obj] = false
     end
     return true
 end
