@@ -39,5 +39,5 @@ test("Existing UI, Android and build entrypoints remain source-identical",()=>{
  const assembled=names.map(n=>get("src/"+n+".lua")).join("");
  assert.equal(get("Hub.lua"),assembled);
  assert.equal(get("Visuals.lua"),assembled);
- assert.match(get("Start.lua"),/v1\.6\.2-esp-aim-stability-test\/Visuals\.lua/);
+ assert.match(get("Start.lua"),/820cc94eb51a152d9d36270cb99bb444cb4093f3\/Visuals\.lua/);
 });
