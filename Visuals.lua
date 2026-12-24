@@ -10974,8 +10974,7 @@ perfCounters.espVisual.frame = function(dt)
             end
         end
         -- Ускоряем 2D проекцию только при движении камеры и свободном FPS.
-        if tier ~= "ECO" and (not state.performanceGuard
-            or perfCounters.guard.level == 0)
+        if tier ~= "ECO" and not state.performanceGuard
             and measuredFps >= CONFIG.EspCameraMotionMinFps
             and os.clock() < motion.motionUntil
             -- Camera-motion boost must not override long-range 18/10Hz
