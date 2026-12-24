@@ -4,6 +4,7 @@ const source = fs.readFileSync('src/04_lighting_and_booster.lua', 'utf8');
 function block(start, end) { return source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start))); }
 const prediction = block('local function predictedPoint(part)', 'local function signedAngle');
 const ranking = block('local function aimCandidateBefore', 'local function findAimTarget');
+const scanner = block('local function aimScanHeartbeat()', 'local function aimFrame(dt)');
 const frame = source.slice(source.indexOf('local function aimFrame(dt)'));
 const pre = `
 local mt = {}
@@ -66,15 +67,21 @@ end
 `;
 const checks = `
 aimFrame(1/60)
-assert(resets==1 and scans==1,'replacement rescans immediately')
+assert(resets==1 and scans==0,'render callback resets changed camera without target scan')
+aimScanHeartbeat()
+assert(resets==1 and scans==1,'scheduled scanner reacquires after camera reset')
 aimFrame(1/60)
-assert(resets==1 and scans==1,'same camera respects scan timer')
+assert(resets==1 and scans==1,'render does not scan')
+aimScanHeartbeat()
+assert(scans==1,'scheduled scanner obeys scan interval')
 Workspace.CurrentCamera=nil
 aimFrame(1/60)
 assert(resets==2 and aimTarget==nil,'camera removed')
 Workspace.CurrentCamera={}
 aimFrame(1/60)
-assert(resets==3 and scans==2,'camera restored')
+assert(resets==3 and scans==1,'render never reacquires on camera restore')
+aimScanHeartbeat()
+assert(scans==2,'scheduler reacquires after camera restore')
 state.aimbot=false
 Workspace.CurrentCamera={}
 aimFrame(1/60)
@@ -83,4 +90,4 @@ assert(state.prediction and state.predictionSeconds==0.1,'settings preserved')
 print('PASS: AIM 1.6 camera lifecycle, prediction validation, distance-first ranking (mock Roblox API)')
 `;
 fs.mkdirSync('.tools', {recursive:true});
-fs.writeFileSync(path.join('.tools','Aim160.luau'), pre+prediction+ranking+tests+frame+checks);
+fs.writeFileSync(path.join('.tools','Aim160.luau'), pre+prediction+ranking+tests+scanner+frame+checks);
