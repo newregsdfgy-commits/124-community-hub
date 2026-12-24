@@ -227,7 +227,8 @@ local function refreshShapes()
             local invalid = player.Parent ~= Players or item.character ~= player.Character
                 or not renderData[player] or not item.container.Parent
             local expired = item.inactiveSince
-                and now - item.inactiveSince >= CONFIG.EspCacheIdleSeconds
+                and now - item.inactiveSince >= (state.performanceGuard
+                    and 6.0 or CONFIG.EspCacheIdleSeconds)
             if invalid or expired or cached >= CONFIG.EspCacheMaxExtra then
                 pcall(function() item.container:Destroy() end)
                 shapeData[player] = nil
