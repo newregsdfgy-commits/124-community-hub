@@ -7140,13 +7140,15 @@ local function clearShapes()
     end
     perfCounters.shapeCount = 0
 end
-local function setLine(line, a, b, thick, color)
-    local delta = b - a
-    if delta.Magnitude < 0.5 then line.Visible = false; return end
+-- Scalar screen-space geometry: no intermediate Vector2.new per segment.
+local function setLineXY(line, ax, ay, bx, by, thick, color)
+    local dx, dy = bx - ax, by - ay
+    local length = math.sqrt(dx * dx + dy * dy)
+    if length < 0.5 then line.Visible = false; return end
     setIfDifferent(line, "Visible", true)
-    setIfDifferent(line, "Size", UDim2.fromOffset(delta.Magnitude, thick))
-    setIfDifferent(line, "Position", UDim2.fromOffset((a.X + b.X) * 0.5, (a.Y + b.Y) * 0.5))
-    setIfDifferent(line, "Rotation", math.deg(math.atan2(delta.Y, delta.X)))
+    setIfDifferent(line, "Size", UDim2.fromOffset(length, thick))
+    setIfDifferent(line, "Position", UDim2.fromOffset((ax + bx) * 0.5, (ay + by) * 0.5))
+    setIfDifferent(line, "Rotation", math.deg(math.atan2(dy, dx)))
     setIfDifferent(line, "BackgroundColor3", color)
 end
 local function shapeItem(player, character)
@@ -7186,24 +7188,16 @@ local function drawCornerBox(item, top, bottom, thickness, color)
     local left, right = top.X - half, top.X + half
     local cornerX = math.max(2, math.min(10, half * 0.48))
     local cornerY = math.max(2, math.min(10, height * 0.12))
-    -- Upper corners.
-    setLine(item.box[1], Vector2.new(left, topY),
-        Vector2.new(left + cornerX, topY), thickness, color)
-    setLine(item.box[2], Vector2.new(left, topY),
-        Vector2.new(left, topY + cornerY), thickness, color)
-    setLine(item.box[3], Vector2.new(right - cornerX, topY),
-        Vector2.new(right, topY), thickness, color)
-    setLine(item.box[4], Vector2.new(right, topY),
-        Vector2.new(right, topY + cornerY), thickness, color)
+    -- Upper corners: eight bounded segments without temporary vectors.
+    setLineXY(item.box[1], left, topY, left + cornerX, topY, thickness, color)
+    setLineXY(item.box[2], left, topY, left, topY + cornerY, thickness, color)
+    setLineXY(item.box[3], right - cornerX, topY, right, topY, thickness, color)
+    setLineXY(item.box[4], right, topY, right, topY + cornerY, thickness, color)
     -- Lower corners.
-    setLine(item.box[5], Vector2.new(left, bottomY),
-        Vector2.new(left + cornerX, bottomY), thickness, color)
-    setLine(item.box[6], Vector2.new(left, bottomY - cornerY),
-        Vector2.new(left, bottomY), thickness, color)
-    setLine(item.box[7], Vector2.new(right - cornerX, bottomY),
-        Vector2.new(right, bottomY), thickness, color)
-    setLine(item.box[8], Vector2.new(right, bottomY - cornerY),
-        Vector2.new(right, bottomY), thickness, color)
+    setLineXY(item.box[5], left, bottomY, left + cornerX, bottomY, thickness, color)
+    setLineXY(item.box[6], left, bottomY - cornerY, left, bottomY, thickness, color)
+    setLineXY(item.box[7], right - cornerX, bottomY, right, bottomY, thickness, color)
+    setLineXY(item.box[8], right, bottomY - cornerY, right, bottomY, thickness, color)
 end
 
 local function refreshShapes()
