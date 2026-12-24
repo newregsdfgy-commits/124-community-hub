@@ -32,7 +32,7 @@ test("module bundle is byte-equivalent and 12 fragments appear in order", () => 
 });
 test("entrypoint version and launcher point to isolated test branch", () => {
     assert.match(hub, /Version = "1\.6\.2"/);
-    assert.match(launcher, /v1\.6\.2-esp-aim-stability-test\/Visuals\.lua/);
+    assert.match(launcher, /820cc94eb51a152d9d36270cb99bb444cb4093f3\/Visuals\.lua/);
     assert.match(launcher, /Version = "1\.6\.2"/);
     assert.match(launcher, /ARMY124_START_RUNNING = true/);
     assert.match(launcher, /ARMY124_START_RUNNING = nil/);
