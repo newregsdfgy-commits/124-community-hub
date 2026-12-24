@@ -15,7 +15,7 @@ const launcher=read("Start.lua");
 
 test("version and bundle remain aligned",()=>{
     assert.match(release,/Version = "1\.6\.2"/);
-    assert.match(launcher,/v1\.6\.2-esp-aim-stability-test\/Visuals\.lua/);
+    assert.match(launcher,/820cc94eb51a152d9d36270cb99bb444cb4093f3\/Visuals\.lua/);
     assert.equal(release,read("Visuals.lua"));
 });
 test("Booster monitors actual writes instead of assuming success",()=>{
