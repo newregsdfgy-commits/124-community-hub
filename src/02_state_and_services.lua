@@ -743,6 +743,8 @@ connect(Players.PlayerAdded, function(player)
     perfCounters.rosterIndex[player] = index
 end)
 connect(Players.PlayerRemoving, function(player)
+    -- Clear pooled aim candidate records explicitly when a Player leaves.
+    aimPro.candidateCache[player] = nil
     local roster, indices = perfCounters.roster, perfCounters.rosterIndex
     local index = indices[player]
     if not index then return end
