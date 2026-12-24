@@ -12,7 +12,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "1.6.2"
-BRANCH = "v1.6.2-esp-aim-stability-test"
+PINNED_PAYLOAD_SHA = "820cc94eb51a152d9d36270cb99bb444cb4093f3"
 CHECK_COUNT = [0]
 
 
@@ -199,7 +199,7 @@ def main() -> int:
           and 'typeof(control) == "Instance"' in hub, failures)
     check("Release version matches", f'Version = "{VERSION}"' in hub, failures)
     check("Launcher verifies release", f'Version = "{VERSION}"' in launcher, failures)
-    check("Launcher points at same branch", f"{BRANCH}/Visuals.lua" in launcher, failures)
+    check("Launcher uses immutable payload commit", f"{PINNED_PAYLOAD_SHA}/Visuals.lua" in launcher, failures)
     check("Key gate retained", 'local ACCESS_KEY = "124HUB"' in hub, failures)
     check("Key gate precedes state", hub.find("local function requireAccessKey()") <
           hub.find("local state = {"), failures)
