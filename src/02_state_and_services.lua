@@ -80,6 +80,28 @@ local state = {
 
 local alive = true
 local connections = {}
+-- Pre-UI lifecycle owner. A failed controller must be unloadable even
+-- before initializeHubUI installs the full GUI cleanup.
+local bootLifecycle = {hooks = {}}
+function bootLifecycle.stop()
+    alive = false
+    for i = #bootLifecycle.hooks, 1, -1 do
+        local fn = bootLifecycle.hooks[i]
+        bootLifecycle.hooks[i] = nil
+        local ok, err = pcall(fn)
+        if not ok then warn("[124 Visuals] Early cleanup: " .. tostring(err)) end
+    end
+    for i = #connections, 1, -1 do
+        local connection = connections[i]
+        connections[i] = nil
+        pcall(function() connection:Disconnect() end)
+    end
+    if env.ARMY124_CLEANUP == bootLifecycle.stop then
+        env.ARMY124_CLEANUP = nil
+    end
+    return true
+end
+env.ARMY124_CLEANUP = bootLifecycle.stop
 local renderData = {}
 local savedLighting = nil
 local savedGraphics = setmetatable({}, { __mode = "k" })
