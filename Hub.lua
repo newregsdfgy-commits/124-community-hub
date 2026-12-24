@@ -127,7 +127,10 @@ local CONFIG = {
     GuardEscalateSeconds = 3, -- Fast degradation, careful recovery.
     GuardEspMaxL1 = 6, GuardEspMaxL2 = 4,
     GuardShapeMaxL1 = 4, GuardShapeMaxL2 = 2,
-    GuardVisualHzL1 = 12, GuardVisualHzL2 = 8,
+    GuardVisualHzL0 = 30, GuardVisualHzL1 = 16, GuardVisualHzL2 = 10,
+    GuardMaxRenderMetersL0 = 250, GuardMaxRenderMetersL1 = 170,
+    GuardMaxRenderMetersL2 = 110,
+    GuardFxBatch = 16, GuardFxSliceSeconds = 0.0007,
     FrameTimeWindow = 240, -- Скользящее окно; 1% low — по худшим кадрам.
     FrameTimeSpikeMs = 50,
     EspCacheIdleSeconds = 2.0, -- Переиспользование без долгих невидимых устаревших объектов.
@@ -569,7 +572,8 @@ local state = {
     espColorPreset = "TEAM", -- TEAM / GOLD / GREEN / WHITE
     espLineThickness = 1, -- Новая тонкая графика по умолчанию.
     performanceMode = "AUTO", -- AUTO / ECO / QUALITY
-    performanceGuard = false, -- Opt-in; only reduces ESP visuals, never AIM.
+    performanceGuard = false, -- Opt-in adaptive render/scene load control; AIM steering stays full-rate.
+    guardWorldFx = true, -- When Guard is ON, optionally simplify scene effects (reversible).
     moduleCpuMonitor = false, -- Opt-in instrumentation: no os.clock per module if OFF.
     lazyLoading = true, -- Deferred ESP ScreenGui: create only on first use.
     sessionDiagnostics = false, -- Анализ LogService только по запросу.
@@ -700,11 +704,12 @@ local refreshToggles = {}
 local refreshChoices = {}
 local measuredFps = 60
 local perfCounters = {espCount = 0, shapeCount = 0, aimScanMs = 0}
-perfCounters.guard = {level = 0, low = 0, critical = 0, good = 0, changed = 0}
+perfCounters.guard = {level = 0, low = 0, critical = 0, good = 0, changed = 0, maxDistance = nil}
 function perfCounters.guard.reset()
     local g = perfCounters.guard
     g.level, g.low, g.critical, g.good = 0, 0, 0, 0
     g.changed = os.clock()
+    g.maxDistance = state.performanceGuard and CONFIG.GuardMaxRenderMetersL0 or nil
 end
 function perfCounters.guard.update(fps, spikes)
     local g = perfCounters.guard
@@ -742,12 +747,270 @@ function perfCounters.guard.update(fps, spikes)
         g.level, g.changed = nextLevel, now
         g.low, g.critical, g.good = 0, 0, 0
     end
+    g.maxDistance = g.level == 2 and CONFIG.GuardMaxRenderMetersL2
+        or g.level == 1 and CONFIG.GuardMaxRenderMetersL1
+        or CONFIG.GuardMaxRenderMetersL0
 end
 function perfCounters.guard.description()
     local g = perfCounters.guard
-    return state.performanceGuard and ("Guard ON | Visual limit L" .. g.level)
-        or "Guard OFF | manual performance mode"
+    return state.performanceGuard
+        and ("Guard ON | L" .. g.level .. " | ESP ≤"
+            .. tostring(g.maxDistance or CONFIG.GuardMaxRenderMetersL0) .. "m | FX "
+            .. (state.guardWorldFx and "ON" or "OFF"))
+        or "Guard OFF | original visual settings"
 end
+function perfCounters.guard.effectiveDistance()
+    if state.performanceGuard then
+        return math.min(state.espRangeMeters,
+            perfCounters.guard.maxDistance or CONFIG.GuardMaxRenderMetersL0)
+    end
+    return state.espRangeMeters
+end
+-- Optional, reversible world-FX relief. No permanent scene edits,
+-- no Descendants scan on a render callback, and no Drawing API dependency.
+perfCounters.guard.world = (function()
+    local world = {
+        enabled = false, level = -1, generation = 0, restoring = false,
+        saved = setmetatable({}, {__mode = "k"}),
+        known = setmetatable({}, {__mode = "k"}),
+        queue = {}, first = 1, last = 0, queued = setmetatable({}, {__mode = "k"}),
+        draining = false, scanRunning = false, watchers = {},
+        shadowOriginal = nil, shadowOwned = false, modified = 0,
+    }
+    -- Only decorative graphics, never character equipment or terrain geometry.
+    local classLevel = {
+        BloomEffect = 1, BlurEffect = 1, SunRaysEffect = 1,
+        DepthOfFieldEffect = 1, ColorCorrectionEffect = 1,
+        ParticleEmitter = 2, Trail = 2, Beam = 2,
+        Smoke = 2, Fire = 2, Sparkles = 2,
+    }
+    local function characterOwned(object)
+        if boosterPro.playerFxOwned[object] then return true end
+        local ancestor = object.Parent
+        while ancestor and ancestor ~= Workspace and ancestor ~= Lighting do
+            if ancestor:IsA("Model") and ancestor:FindFirstChildOfClass("Humanoid") then
+                return true
+            end
+            ancestor = ancestor.Parent
+        end
+        return false
+    end
+    local function restoreEffect(object)
+        local record = world.saved[object]
+        if not record then return end
+        if not object.Parent then
+            world.saved[object] = nil
+            return
+        end
+        local ok = pcall(function()
+            if object.Enabled == false then object.Enabled = record.original end
+            if object.Enabled ~= record.original then error("Guard FX restore mismatch") end
+        end)
+        if ok then world.saved[object] = nil end
+    end
+    local function applyEffect(object)
+        local level = classLevel[object.ClassName]
+        if not level then return end
+        world.known[object] = true
+        if not object.Parent then
+            world.known[object], world.saved[object] = nil, nil
+            return
+        end
+        if not world.enabled or world.level < level or characterOwned(object) then
+            restoreEffect(object)
+            return
+        end
+        local ok, current = pcall(function() return object.Enabled end)
+        if not ok or current ~= true then return end
+        if not world.saved[object] then
+            world.saved[object] = {original = true}
+        end
+        local wrote = pcall(function() object.Enabled = false end)
+        local checked, actual = pcall(function() return object.Enabled end)
+        if wrote and checked and actual == false then
+            world.modified = world.modified + 1
+        end
+        -- Preserve the snapshot even if a setter mutates and then throws.
+    end
+    local function shadowApply()
+        if not world.enabled or state.fullbright or state.booster then return end
+        local ok, current = pcall(function() return Lighting.GlobalShadows end)
+        if not ok then return end
+        if current == true then
+            if world.shadowOriginal == nil then world.shadowOriginal = true end
+            pcall(function() Lighting.GlobalShadows = false end)
+            world.shadowOwned = true
+        end
+    end
+    local function shadowRestore()
+        if world.shadowOriginal == nil then return end
+        if state.fullbright or state.booster then return end
+        local ok, done = pcall(function()
+            if world.shadowOwned and Lighting.GlobalShadows == false then
+                Lighting.GlobalShadows = world.shadowOriginal
+            end
+            return Lighting.GlobalShadows == world.shadowOriginal
+        end)
+        if ok and done then
+            world.shadowOriginal = nil
+            world.shadowOwned = false
+        end
+    end
+    local function drain()
+        if world.draining then return end
+        world.draining = true
+        local generation = world.generation
+        task.spawn(function()
+            local count, started = 0, os.clock()
+            while world.enabled and generation == world.generation
+                and world.first <= world.last do
+                local index = world.first
+                local object = world.queue[index]
+                world.queue[index] = nil
+                world.first = index + 1
+                world.queued[object] = nil
+                if object and object.Parent then
+                    local ok, err = pcall(applyEffect, object)
+                    if not ok then warn("[124 Guard] FX: " .. tostring(err)) end
+                end
+                count = count + 1
+                if count >= CONFIG.GuardFxBatch
+                    or os.clock() - started >= CONFIG.GuardFxSliceSeconds then
+                    count, started = 0, os.clock()
+                    task.wait()
+                end
+            end
+            -- A previous generation must not erase a newer Guard queue.
+            if generation == world.generation then
+                table.clear(world.queue)
+                table.clear(world.queued)
+                world.first, world.last, world.draining = 1, 0, false
+            end
+        end)
+    end
+    local function enqueue(object)
+        if not world.enabled or not object
+            or not classLevel[object.ClassName] or world.queued[object] then return end
+        world.last = world.last + 1
+        world.queue[world.last] = object
+        world.queued[object] = true
+        drain()
+    end
+    local function scanExisting()
+        if world.scanRunning then return end
+        world.scanRunning = true
+        local generation = world.generation
+        task.spawn(function()
+            -- Depth-first bounded walk, never GetDescendants() or a per-frame scan.
+            local stack = {Workspace, Lighting}
+            local count, started = 0, os.clock()
+            while world.enabled and world.generation == generation and #stack > 0 do
+                local parent = stack[#stack]
+                stack[#stack] = nil
+                if parent and parent.Parent then
+                    if classLevel[parent.ClassName] then enqueue(parent) end
+                    local skip = parent:IsA("Model")
+                        and parent:FindFirstChildOfClass("Humanoid") ~= nil
+                    if not skip then
+                        local ok, children = pcall(parent.GetChildren, parent)
+                        if ok then
+                            for i = 1, #children do stack[#stack + 1] = children[i] end
+                        end
+                    end
+                end
+                count = count + 1
+                if count >= CONFIG.GuardFxBatch
+                    or os.clock() - started >= CONFIG.GuardFxSliceSeconds then
+                    count, started = 0, os.clock()
+                    task.wait()
+                end
+            end
+            world.scanRunning = false
+        end)
+    end
+    local function restoreAll()
+        if world.restoring then return end
+        world.restoring = true
+        task.spawn(function()
+            local count, started = 0, os.clock()
+            for object in pairs(world.saved) do
+                restoreEffect(object)
+                count = count + 1
+                if count >= CONFIG.GuardFxBatch
+                    or os.clock() - started >= CONFIG.GuardFxSliceSeconds then
+                    count, started = 0, os.clock()
+                    task.wait()
+                end
+            end
+            shadowRestore()
+            world.restoring = false
+            if alive and state.performanceGuard and state.guardWorldFx then
+                world.sync()
+            end
+        end)
+    end
+    function world.sync()
+        local desired = alive and state.performanceGuard and state.guardWorldFx
+        if not desired then
+            if world.enabled then
+                world.enabled = false
+                world.generation = world.generation + 1
+                for _, conn in ipairs(world.watchers) do
+                    pcall(function() conn:Disconnect() end)
+                end
+                table.clear(world.watchers)
+                table.clear(world.queue)
+                table.clear(world.queued)
+                world.first, world.last, world.draining = 1, 0, false
+                restoreAll()
+            elseif world.shadowOriginal ~= nil then
+                shadowRestore()
+            end
+            return
+        end
+        if world.restoring then return end
+        if not world.enabled then
+            world.enabled = true
+            world.generation = world.generation + 1
+            world.level = perfCounters.guard.level
+            world.watchers[1] = Workspace.DescendantAdded:Connect(enqueue)
+            world.watchers[2] = Lighting.DescendantAdded:Connect(enqueue)
+            scanExisting()
+        elseif world.level ~= perfCounters.guard.level then
+            world.level = perfCounters.guard.level
+            -- Existing decorative objects are cached with weak keys; rescan
+            -- only those, rather than traversing Workspace on every level.
+            for object in pairs(world.known) do enqueue(object) end
+        end
+        shadowApply()
+    end
+    function world.shutdown()
+        world.enabled = false
+        world.generation = world.generation + 1
+        for _, conn in ipairs(world.watchers) do
+            pcall(function() conn:Disconnect() end)
+        end
+        table.clear(world.watchers)
+        table.clear(world.queue)
+        table.clear(world.queued)
+        world.first, world.last = 1, 0
+        -- Cleanup may yield, as the existing Booster restoration already does.
+        local count, started = 0, os.clock()
+        for object in pairs(world.saved) do
+            restoreEffect(object)
+            count = count + 1
+            if count >= CONFIG.GuardFxBatch
+                or os.clock() - started >= CONFIG.GuardFxSliceSeconds then
+                count, started = 0, os.clock()
+                task.wait()
+            end
+        end
+        shadowRestore()
+    end
+    return world
+end)()
+bootLifecycle.hooks[#bootLifecycle.hooks + 1] = perfCounters.guard.world.shutdown
+
 -- Optional per-call wall-time instrumentation. No timers, tracing or
 -- collections when disabled. Samples are not a whole-process CPU percentage.
 perfCounters.cpu = {entries = {}, keys = {
@@ -928,6 +1191,7 @@ local aimPro = {
     rayParams = RaycastParams.new(),
     rayIgnore = {},
     candidates = {},
+    candidateCache = setmetatable({}, {__mode = "k"}),
     wroteCamera = false, -- True only when the current AIM frame actually writes CFrame.
     allowedNames = {}, allowedNamesSource = nil,
     changed = function() end,
@@ -1487,7 +1751,8 @@ local function refreshESP()
     -- Рисуем ближайших, чтобы не создавать десятки дорогих Highlight.
     local candidates = espCandidateScratch
     local pool = perfCounters.espVisual.candidatePool
-    local maxStuds = state.espRangeMeters / CONFIG.StudMeters
+    -- Guard is opt-in. The radius is an *effective* cap, never saved to CUSTOM.
+    local maxStuds = perfCounters.guard.effectiveDistance() / CONFIG.StudMeters
     local maxDistanceSquared = maxStuds * maxStuds
     table.clear(candidates)
     local missingParts = 0
@@ -1534,8 +1799,9 @@ local function refreshESP()
     perfCounters.espVisual.missing = missingParts
     perfCounters.espVisual.deferredCreates = 0
     local createBudget = CONFIG.EspNewRendersPerScan
-    if state.performanceGuard and perfCounters.guard.level > 0 then
-        createBudget = math.min(createBudget, 2)
+    if state.performanceGuard then
+        createBudget = math.min(createBudget,
+            perfCounters.guard.level >= 2 and 1 or 2)
     end
     for i = 1, limit do
         local player = candidates[i].player
@@ -1577,7 +1843,8 @@ local function refreshESP()
             local invalid = player.Parent ~= Players or item.character ~= player.Character
                 or not isLive(item.highlight) or not isLive(item.billboard)
             local expired = item.inactiveSince
-                and (now - item.inactiveSince >= CONFIG.EspCacheIdleSeconds)
+                and (now - item.inactiveSince >= (state.performanceGuard
+                    and 6.0 or CONFIG.EspCacheIdleSeconds))
             if invalid or expired or cached >= CONFIG.EspCacheMaxExtra then
                 deleteRender(player)
             else
@@ -1610,6 +1877,11 @@ function perfCounters.espVisual.eventCooldown()
         if state.espRangeMeters >= CONFIG.EspLongRangeMeters then
             return math.max(CONFIG.EspEventMinSeconds, CONFIG.EspLongScanSeconds)
         end
+    end
+    if state.performanceGuard then
+        return math.max(CONFIG.EspEventMinSeconds,
+            perfCounters.guard.level >= 2 and 0.60
+            or perfCounters.guard.level == 1 and 0.42 or 0.24)
     end
     return CONFIG.EspEventMinSeconds
 end
@@ -2845,8 +3117,18 @@ local function examineTarget(camera, player, part, myRoot, center, fovLimit, wit
     end
     if pixelSquared > fovLimit * fovLimit then return nil end
     if withLos and not canSee(camera, point, character) then return nil end
-    return {player = player, part = part, character = character,
-        humanoid = hum, pixelsSquared = pixelSquared, distanceSquared = distanceSquared}
+    -- One cached candidate record per Player (weak key), not a new table
+    -- for every candidate on every scheduled target scan.
+    local candidate = aimPro.candidateCache[player]
+    if not candidate then
+        candidate = {}
+        aimPro.candidateCache[player] = candidate
+    end
+    candidate.player, candidate.part, candidate.character = player, part, character
+    candidate.humanoid = hum
+    candidate.pixelsSquared, candidate.distanceSquared = pixelSquared, distanceSquared
+    candidate.blocked = nil
+    return candidate
 end
 
 local function aimCandidateBefore(a, b)
@@ -2861,15 +3143,15 @@ local function aimCandidateBefore(a, b)
     return a.player.UserId < b.player.UserId
 end
 
+local function aimScanDone(result, started)
+    perfCounters.aimScanMs = math.floor((os.clock() - started) * 10000 + 0.5) / 10
+    return result
+end
 local function findAimTarget(camera)
     local scanStarted = os.clock()
-    local function done(result)
-        perfCounters.aimScanMs = math.floor((os.clock() - scanStarted) * 10000 + 0.5) / 10
-        return result
-    end
     local me = LocalPlayer.Character
     local myRoot = me and me:FindFirstChild("HumanoidRootPart")
-    if not myRoot then return done(nil) end
+    if not myRoot then return aimScanDone(nil, scanStarted) end
     local viewport = camera.ViewportSize
     local center = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
     local fov = state.aimFovPixels
@@ -2886,14 +3168,14 @@ local function findAimTarget(camera)
                 aimPro.transientSince = 0
                 if not state.visibleCheck or canSee(camera, chosen.Position, kept.character) then
                     aimPro.blockedSince = 0
-                    return done(kept)
+                    return aimScanDone(kept, scanStarted)
                 end
                 -- Краткая потеря LOS: не вести камеру сквозь препятствие.
                 local now = os.clock()
                 if aimPro.blockedSince == 0 then aimPro.blockedSince = now end
                 if now - aimPro.blockedSince < CONFIG.AimOcclusionGraceSeconds then
                     kept.blocked = true
-                    return done(kept)
+                    return aimScanDone(kept, scanStarted)
                 end
             else
                 -- Проекция/FOV/стриминг могут пропасть на один кадр. Пока
@@ -2911,7 +3193,7 @@ local function findAimTarget(camera)
                     end
                     if scanStarted - aimPro.transientSince < CONFIG.AimTransientGraceSeconds then
                         locked.blocked = true
-                        return done(locked)
+                        return aimScanDone(locked, scanStarted)
                     end
                 end
             end
@@ -2938,7 +3220,7 @@ local function findAimTarget(camera)
             end
         end
     end
-    if not state.visibleCheck then return done(best) end
+    if not state.visibleCheck then return aimScanDone(best, scanStarted) end
     table.sort(candidates, aimCandidateBefore)
     local tested = 0
     for _, candidate in ipairs(candidates) do
@@ -2946,12 +3228,12 @@ local function findAimTarget(camera)
         tested = tested + 1
         if canSee(camera, candidate.part.Position, candidate.character) then
             aimPro.blockedSince = 0
-            return done(candidate)
+            return aimScanDone(candidate, scanStarted)
         end
     end
     aimPro.blockedSince = 0
     aimPro.transientSince = 0
-    return done(nil)
+    return aimScanDone(nil, scanStarted)
 end
 
 -- Один и тот же безопасный источник статуса системного меню для AIM и горячих клавиш.
@@ -2961,19 +3243,16 @@ local function isRobloxMenuOpen()
     return ok and open == true
 end
 
-local function aimFrame(dt)
-    -- Recoil runs after AIM. Never report stale ownership from an earlier frame.
-    aimPro.wroteCamera = false
-    local camera = Workspace.CurrentCamera
-    if aimPro.camera ~= camera then
-        aimPro.reset()
-        aimPro.camera = camera
-    end
-    -- Отсутствие Tool — абсолютный запрет движения камеры, даже при F6/ПКМ/touch.
-    if not alive or not state.aimbot or not (aimHeldMouse or aimHeldTouch or aimHeldKey)
+local function aimScanHeartbeat()
+    if not alive or not state.aimbot
+        or not (aimHeldMouse or aimHeldTouch or aimHeldKey)
         or not aimPro.equippedTool() then
         aimTarget = nil
-        aimPro.transientSince = 0
+        return
+    end
+    local camera = Workspace.CurrentCamera
+    if not camera then
+        aimTarget = nil
         return
     end
     if isRobloxMenuOpen() then
@@ -2981,7 +3260,10 @@ local function aimFrame(dt)
         return
     end
     if UserInputService:GetFocusedTextBox() ~= nil then return end
-    if not camera then aimTarget = nil; aimPro.transientSince = 0; return end
+    if aimPro.camera ~= camera then
+        aimPro.reset()
+        aimPro.camera = camera
+    end
     local now = os.clock()
     local tier = perfTier()
     local scanEvery = tier == "ECO" and 0.24
@@ -2989,7 +3271,7 @@ local function aimFrame(dt)
     local losInterval = tier == "ECO" and CONFIG.AimLosEcoSeconds
         or tier == "QUALITY" and CONFIG.AimLosQualitySeconds
         or CONFIG.AimLosBalancedSeconds
-    local scannedThisFrame = false
+    local scannedThisPass = false
     if now >= aimNextScan then
         aimNextScan = now + scanEvery
         local previous = aimTarget
@@ -2998,7 +3280,7 @@ local function aimFrame(dt)
             aimPro.blockedSince = 0
             aimPro.transientSince = 0
         end
-        scannedThisFrame = true
+        scannedThisPass = true
         if aimTarget then
             -- Новый поиск уже сделал LOS при включённом Visible Check.
             aimPro.nextLos = now + losInterval
@@ -3049,7 +3331,7 @@ local function aimFrame(dt)
     end
     -- Проверка видимости прицеливания остаётся активной, но Raycast реже.
     aimPro.transientSince = 0
-    if state.visibleCheck and not scannedThisFrame and now >= aimPro.nextLos then
+    if state.visibleCheck and not scannedThisPass and now >= aimPro.nextLos then
         if not canSee(camera, point, current.character) then
             if state.targetLock then
                 if aimPro.blockedSince == 0 then aimPro.blockedSince = now end
@@ -3067,6 +3349,33 @@ local function aimFrame(dt)
         aimPro.blockedSince = 0
         aimPro.nextLos = now + losInterval
     end
+end
+
+-- Render-critical path: only current target validation and camera steering.
+local function aimFrame(dt)
+    aimPro.wroteCamera = false
+    local camera = Workspace.CurrentCamera
+    if aimPro.camera ~= camera then
+        aimPro.reset()
+        aimPro.camera = camera
+        return
+    end
+    if not alive or not state.aimbot
+        or not (aimHeldMouse or aimHeldTouch or aimHeldKey)
+        or not aimPro.equippedTool() then
+        aimTarget = nil
+        return
+    end
+    if not camera or isRobloxMenuOpen()
+        or UserInputService:GetFocusedTextBox() ~= nil then return end
+    local current = aimTarget
+    if not current or current.blocked then return end
+    local part = current.part
+    if not part or not part.Parent or not current.player
+        or current.player.Character ~= current.character
+        or not current.humanoid or current.humanoid.Health <= 0
+        or sameTeam(current.player) then return end
+    local origin = camera.CFrame.Position
     local predicted = predictedPoint(part)
     local look = predicted - origin
     local lengthSquared = look:Dot(look)
@@ -4564,6 +4873,7 @@ local function abortPartialHub()
     -- No scene-owned FX can survive an abort during UI initialization.
     pcall(playerFX.shutdown)
     pcall(perfCounters.session.setEnabled, false)
+    pcall(perfCounters.guard.world.shutdown)
     if boosterPro.privateMusic and boosterPro.privateMusic.shutdown then
         pcall(boosterPro.privateMusic.shutdown)
     end
@@ -4986,7 +5296,7 @@ local storedKeys = {
     "esp", "tracers", "names", "health", "distance", "teamColors", "espBox",
     "espEnemyOnly", "crosshairLocal", "espRangeMeters", "espMaxTargets", "espColorPreset", "espLineThickness", "performanceMode",
     "espNameMaxMeters", "espHealthMaxMeters", "espDistanceMaxMeters", "espBoxMaxMeters", "espTracerMaxMeters",
-    "performanceGuard", "moduleCpuMonitor", "lazyLoading",
+    "performanceGuard", "guardWorldFx", "moduleCpuMonitor", "lazyLoading",
     "sessionDiagnostics",
     "aimbot", "aimRangeMeters", "aimSmoothness", "aimSmoothX", "aimSmoothY",
     "prediction", "predictionSeconds", "targetLock", "aimFovPixels", "aimMode",
@@ -5273,6 +5583,7 @@ local function applySettings(incoming, autoLoad)
     perfCounters.session.setEnabled(state.sessionDiagnostics)
     perfCounters.lazy.prepare()
     if not state.performanceGuard then perfCounters.guard.reset() end
+    perfCounters.guard.world.sync()
     if not state.moduleCpuMonitor then perfCounters.cpu.reset() end
     memoryFX.spin.reset()
     memoryFX.camera.apply()
@@ -5300,6 +5611,7 @@ local function applySettings(incoming, autoLoad)
                 if boosterChanged then setBooster(state.booster, false) end
             end},
             {"Lighting", applyLighting},
+            {"Guard FX", perfCounters.guard.world.sync},
             {"Player FX", function() if playerFX then playerFX.sync() end end},
             {"AIM", function() setAimEnabled(state.aimbot, false) end},
             {"Recoil", recoil.reset},
@@ -6305,6 +6617,7 @@ do
     action("Toggle Guard", "", function()
         state.performanceGuard = not state.performanceGuard
         perfCounters.guard.reset()
+        perfCounters.guard.world.sync()
         if refreshToggles.performanceGuard then
             pcall(refreshToggles.performanceGuard)
         end
@@ -6744,7 +7057,8 @@ local function refreshTracers()
         return
     end
     local viewportSize = camera.ViewportSize
-    local source = Vector2.new(viewportSize.X * 0.5, 12)
+    -- Scalar geometry avoids temporary Vector2 objects for every target.
+    local sourceX, sourceY = viewportSize.X * 0.5, 12
     local myCharacter = LocalPlayer.Character
     local _, myRoot = espParts(myCharacter)
     if not myRoot then
@@ -6754,7 +7068,8 @@ local function refreshTracers()
         end
         return
     end
-    local radiusStuds = math.min(state.espRangeMeters, state.espTracerMaxMeters) / CONFIG.StudMeters
+    local radiusStuds = math.min(perfCounters.guard.effectiveDistance(),
+        state.espTracerMaxMeters) / CONFIG.StudMeters
     local radiusSquared = radiusStuds * radiusStuds
     for player, data in pairs(renderData) do
         local ch = data.character
@@ -6778,15 +7093,14 @@ local function refreshTracers()
                     BorderSizePixel = 0, ZIndex = 1,
                 }, tracerGui)
             end
-            local goal2d = Vector2.new(screenPosition.X, screenPosition.Y)
-            local vector = goal2d - source
-            local length = vector.Magnitude
+            local dx, dy = screenPosition.X - sourceX, screenPosition.Y - sourceY
+            local length = math.sqrt(dx * dx + dy * dy)
             setIfDifferent(data.tracer, "Visible", length > 2)
             if length > 2 then
                 setIfDifferent(data.tracer, "Size", UDim2.fromOffset(length, 1))
                 setIfDifferent(data.tracer, "Position",
-                    UDim2.fromOffset((goal2d.X + source.X) / 2, (goal2d.Y + source.Y) / 2))
-                setIfDifferent(data.tracer, "Rotation", math.deg(math.atan2(vector.Y, vector.X)))
+                    UDim2.fromOffset(sourceX + dx * 0.5, sourceY + dy * 0.5))
+                setIfDifferent(data.tracer, "Rotation", math.deg(math.atan2(dy, dx)))
                 setIfDifferent(data.tracer, "BackgroundColor3", getPlayerColor(player))
             end
         elseif data.tracer then
@@ -6899,7 +7213,8 @@ local function refreshShapes()
         return
     end
     local activeCount, active = 0, perfCounters.espVisual.active
-    local radiusStuds = math.min(state.espRangeMeters, state.espBoxMaxMeters) / CONFIG.StudMeters
+    local radiusStuds = math.min(perfCounters.guard.effectiveDistance(),
+        state.espBoxMaxMeters) / CONFIG.StudMeters
     local radiusSquared = radiusStuds * radiusStuds
     -- ESP 2.1: performance tiers may reduce draw Hz and new GUI quotas,
     -- but must never evict a valid box merely because FPS crossed a boundary.
@@ -6944,7 +7259,8 @@ local function refreshShapes()
             local invalid = player.Parent ~= Players or item.character ~= player.Character
                 or not renderData[player] or not item.container.Parent
             local expired = item.inactiveSince
-                and now - item.inactiveSince >= CONFIG.EspCacheIdleSeconds
+                and now - item.inactiveSince >= (state.performanceGuard
+                    and 6.0 or CONFIG.EspCacheIdleSeconds)
             if invalid or expired or cached >= CONFIG.EspCacheMaxExtra then
                 pcall(function() item.container:Destroy() end)
                 shapeData[player] = nil
@@ -8641,14 +8957,18 @@ repaintPerf = addChoice(pages.MEMORY, "Режим производительно
     {value = "QUALITY", label = "QUALITY"},
 }, "performanceMode")
 addToggle(pages.MEMORY, "Performance Guard",
-    "При просадках снижает частоту Box/Skeleton, не число ESP-целей",
+    "30/16/10 Гц GUI ESP, дистанция 250/170/110 м, адаптивная нагрузка",
     "performanceGuard", function(enabled)
         perfCounters.guard.reset()
         perfCounters.guard.changed = os.clock() - CONFIG.GuardMinStepSeconds
-        if not enabled then
-            -- State is untouched; only effective visual budgets are restored.
-            perfCounters.guard.reset()
-        end
+        -- No stored ESP radius/quality settings are overwritten.
+        perfCounters.guard.world.sync()
+        if state.esp then queueESPRefresh(true) end
+    end)
+addToggle(pages.MEMORY, "Guard: облегчать эффекты карты",
+    "При Guard ON: тени, при низком FPS постэффекты и частицы; с откатом",
+    "guardWorldFx", function()
+        perfCounters.guard.world.sync()
     end)
 addToggle(pages.MEMORY, "Module CPU Monitor",
     "Измеряет время обработчиков AIM/Recoil/ESP; OFF для минимального overhead",
@@ -8665,7 +8985,7 @@ addToggle(pages.MEMORY, "Lazy Loading",
         perfCounters.lazy.prepare()
     end)
 addButton(pages.MEMORY, "Диагностика Performance",
-    "Текущий Guard, число ESP-слоёв, AIM не ограничивается", function()
+    "Уровень Guard, радиус ESP, FX карты и число ESP-слоёв", function()
         tell(perfCounters.guard.description() .. " | lazy tracer "
             .. tostring(perfCounters.lazy.tracersCreated)
             .. " / shapes " .. tostring(perfCounters.lazy.shapesCreated)
@@ -10354,6 +10674,7 @@ cleanup = function(safeStop)
     pcall(releaseAntiAfk)
     pcall(recoil.shutdown)
     pcall(perfCounters.session.setEnabled, false)
+    pcall(perfCounters.guard.world.shutdown)
     pcall(memoryFX.spin.reset)
     pcall(memoryFX.camera.reset)
     if aimBound then
@@ -10507,6 +10828,31 @@ else
     connect(RunService.RenderStepped, perfCounters.cpu.wrapped.Recoil)
 end
 
+-- Target selection/LOS runs on a scheduler, never inside RenderStepped.
+-- Only smooth camera steering remains on the render-critical path.
+local aimScanErrorAt = -math.huge
+task.spawn(function()
+    while alive do
+        local engaged = state.aimbot and (aimHeldMouse or aimHeldTouch or aimHeldKey)
+        if engaged then
+            local ok, err = pcall(aimScanHeartbeat)
+            if not ok then
+                aimPro.reset()
+                local now = os.clock()
+                if now - aimScanErrorAt >= 3 then
+                    aimScanErrorAt = now
+                    warn("[124 Visuals] AIM scheduler: " .. tostring(err))
+                end
+            end
+        elseif aimTarget then
+            aimPro.reset()
+        end
+        task.wait(engaged and (state.performanceGuard
+            and (perfCounters.guard.level >= 2 and 0.10 or 0.075)
+            or 0.06) or 0.18)
+    end
+end)
+
 task.spawn(function()
     while alive do
         -- Read the current mode before deciding whether this periodic pass
@@ -10514,6 +10860,11 @@ task.spawn(function()
         local tier = visualPerfTier()
         local interval = tier == "ECO" and 0.55 or tier == "QUALITY" and 0.25
             or CONFIG.EspRefreshSeconds
+        if state.performanceGuard then
+            interval = math.max(interval,
+                perfCounters.guard.level >= 2 and 0.85
+                or perfCounters.guard.level == 1 and 0.55 or 0.40)
+        end
         if state.performanceMode ~= "QUALITY"
             or (state.performanceGuard and perfCounters.guard.level > 0) then
             if state.espRangeMeters >= CONFIG.EspExtremeRangeMeters then
@@ -10579,10 +10930,11 @@ perfCounters.espVisual.frame = function(dt)
                 hz = math.min(hz, CONFIG.EspLowHz)
             end
         end
-        if state.performanceGuard and perfCounters.guard.level == 2 then
-            hz = math.min(hz, CONFIG.GuardVisualHzL2)
-        elseif state.performanceGuard and perfCounters.guard.level == 1 then
-            hz = math.min(hz, CONFIG.GuardVisualHzL1)
+        if state.performanceGuard then
+            hz = math.min(hz, perfCounters.guard.level >= 2
+                and CONFIG.GuardVisualHzL2
+                or perfCounters.guard.level == 1
+                and CONFIG.GuardVisualHzL1 or CONFIG.GuardVisualHzL0)
         end
         -- При большом радиусе снижаем частоту только 2D Box/Tracer.
         -- Ручной QUALITY сохраняет прежний максимум, пока Guard не включён.
@@ -10653,15 +11005,20 @@ connect(RunService.RenderStepped, function(dt)
     perfCounters.frametime.observe(dt) -- O(1); статистика вычисляется только в Memory.
     frames = frames + 1
     accumulated = accumulated + math.max(dt, 0)
-    if accumulated >= 1 then
-        measuredFps = math.floor(frames / math.max(accumulated, 0.01) + 0.5)
-        if boosterPro.dashboard then boosterPro.dashboard.push(measuredFps) end
-        updateAutoPerformanceTier()
-        perfCounters.guard.update(measuredFps, perfCounters.frametime.spikesThisSecond)
-        perfCounters.frametime.spikesThisSecond = 0
-        boosterPro.measure(measuredFps)
-        frames, accumulated = 0, 0
-    end
+end)
+-- Only O(1) frametime counters stay in RenderStepped.
+-- Once-per-second FPS bookkeeping, Guard state transitions and Booster
+-- comparison are handled after physics instead of on a camera/render callback.
+connect(RunService.Heartbeat, function()
+    if not alive or accumulated < 1 then return end
+    measuredFps = math.floor(frames / math.max(accumulated, 0.01) + 0.5)
+    frames, accumulated = 0, 0
+    if boosterPro.dashboard then boosterPro.dashboard.push(measuredFps) end
+    updateAutoPerformanceTier()
+    perfCounters.guard.update(measuredFps, perfCounters.frametime.spikesThisSecond)
+    perfCounters.frametime.spikesThisSecond = 0
+    perfCounters.guard.world.sync()
+    boosterPro.measure(measuredFps)
 end)
 
 -- Один maintenance worker на экземпляр: любой отказ одного тика не должен
