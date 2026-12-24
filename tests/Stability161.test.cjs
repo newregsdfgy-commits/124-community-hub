@@ -6,7 +6,7 @@ const esp=read("src/03_esp_tracker.lua"), weapons=read("src/05_weapons_and_recoi
 const launcher=read("Start.lua"), bundle=read("Visuals.lua");
 test("v1.6.2 release and launcher match the test branch",()=>{
  assert.ok(config.includes('Version = "1.6.2"'));
- assert.ok(launcher.includes("v1.6.2-esp-aim-stability-test/Visuals.lua"));
+ assert.ok(launcher.includes("820cc94eb51a152d9d36270cb99bb444cb4093f3/Visuals.lua"));
  assert.equal(bundle,read("Hub.lua"));
 });
 test("Performance Guard never removes eligible ESP players at low FPS",()=>{
