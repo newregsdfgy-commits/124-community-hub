@@ -49,6 +49,31 @@ else
     connect(RunService.RenderStepped, perfCounters.cpu.wrapped.Recoil)
 end
 
+-- Target selection/LOS runs on a scheduler, never inside RenderStepped.
+-- Only smooth camera steering remains on the render-critical path.
+local aimScanErrorAt = -math.huge
+task.spawn(function()
+    while alive do
+        local engaged = state.aimbot and (aimHeldMouse or aimHeldTouch or aimHeldKey)
+        if engaged then
+            local ok, err = pcall(aimScanHeartbeat)
+            if not ok then
+                aimPro.reset()
+                local now = os.clock()
+                if now - aimScanErrorAt >= 3 then
+                    aimScanErrorAt = now
+                    warn("[124 Visuals] AIM scheduler: " .. tostring(err))
+                end
+            end
+        elseif aimTarget then
+            aimPro.reset()
+        end
+        task.wait(engaged and (state.performanceGuard
+            and (perfCounters.guard.level >= 2 and 0.10 or 0.075)
+            or 0.06) or 0.18)
+    end
+end)
+
 task.spawn(function()
     while alive do
         -- Read the current mode before deciding whether this periodic pass
@@ -56,6 +81,11 @@ task.spawn(function()
         local tier = visualPerfTier()
         local interval = tier == "ECO" and 0.55 or tier == "QUALITY" and 0.25
             or CONFIG.EspRefreshSeconds
+        if state.performanceGuard then
+            interval = math.max(interval,
+                perfCounters.guard.level >= 2 and 0.85
+                or perfCounters.guard.level == 1 and 0.55 or 0.40)
+        end
         if state.performanceMode ~= "QUALITY"
             or (state.performanceGuard and perfCounters.guard.level > 0) then
             if state.espRangeMeters >= CONFIG.EspExtremeRangeMeters then
@@ -121,10 +151,11 @@ perfCounters.espVisual.frame = function(dt)
                 hz = math.min(hz, CONFIG.EspLowHz)
             end
         end
-        if state.performanceGuard and perfCounters.guard.level == 2 then
-            hz = math.min(hz, CONFIG.GuardVisualHzL2)
-        elseif state.performanceGuard and perfCounters.guard.level == 1 then
-            hz = math.min(hz, CONFIG.GuardVisualHzL1)
+        if state.performanceGuard then
+            hz = math.min(hz, perfCounters.guard.level >= 2
+                and CONFIG.GuardVisualHzL2
+                or perfCounters.guard.level == 1
+                and CONFIG.GuardVisualHzL1 or CONFIG.GuardVisualHzL0)
         end
         -- При большом радиусе снижаем частоту только 2D Box/Tracer.
         -- Ручной QUALITY сохраняет прежний максимум, пока Guard не включён.
@@ -195,15 +226,20 @@ connect(RunService.RenderStepped, function(dt)
     perfCounters.frametime.observe(dt) -- O(1); статистика вычисляется только в Memory.
     frames = frames + 1
     accumulated = accumulated + math.max(dt, 0)
-    if accumulated >= 1 then
-        measuredFps = math.floor(frames / math.max(accumulated, 0.01) + 0.5)
-        if boosterPro.dashboard then boosterPro.dashboard.push(measuredFps) end
-        updateAutoPerformanceTier()
-        perfCounters.guard.update(measuredFps, perfCounters.frametime.spikesThisSecond)
-        perfCounters.frametime.spikesThisSecond = 0
-        boosterPro.measure(measuredFps)
-        frames, accumulated = 0, 0
-    end
+end)
+-- Only O(1) frametime counters stay in RenderStepped.
+-- Once-per-second FPS bookkeeping, Guard state transitions and Booster
+-- comparison are handled after physics instead of on a camera/render callback.
+connect(RunService.Heartbeat, function()
+    if not alive or accumulated < 1 then return end
+    measuredFps = math.floor(frames / math.max(accumulated, 0.01) + 0.5)
+    frames, accumulated = 0, 0
+    if boosterPro.dashboard then boosterPro.dashboard.push(measuredFps) end
+    updateAutoPerformanceTier()
+    perfCounters.guard.update(measuredFps, perfCounters.frametime.spikesThisSecond)
+    perfCounters.frametime.spikesThisSecond = 0
+    perfCounters.guard.world.sync()
+    boosterPro.measure(measuredFps)
 end)
 
 -- Один maintenance worker на экземпляр: любой отказ одного тика не должен
