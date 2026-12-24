@@ -85,6 +85,9 @@ local RunService = {RenderStepped = signal(), Heartbeat = signal()}
 local measuredFps = 60
 local CONFIG = {BootToken = {}}
 local env = {ARMY124_BOOT_TOKEN = CONFIG.BootToken}
+-- Isolated execution includes the production controller but not src/02.
+-- Mirror the early lifecycle owner so the real source can register cleanup.
+local bootLifecycle = {hooks = {}}
 local alive = true
 local state = {
     playerAuraEnabled = false, playerGlowEnabled = false,
