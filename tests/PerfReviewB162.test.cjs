@@ -27,5 +27,5 @@ test("All twelve source fragments still match both shipped bundles, launcher unc
   const built=names.map(n=>get("src/"+n+".lua")).join("");
   assert.equal(get("Hub.lua"),built);
   assert.equal(get("Visuals.lua"),built);
-  assert.match(get("Start.lua"),/v1\.6\.2-esp-aim-stability-test\/Visuals\.lua/);
+  assert.match(get("Start.lua"),/820cc94eb51a152d9d36270cb99bb444cb4093f3\/Visuals\.lua/);
 });
