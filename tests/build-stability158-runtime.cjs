@@ -14,7 +14,7 @@ const partLoop=between(movement,
   "            for part in pairs(movement.collisionOriginals) do",
   "        end\n    elseif movement.noclipCharacter then",stepFrom);
 const rate=between(render,
-  '        if tier ~= "ECO" and (not state.performanceGuard',
+  '        if tier ~= "ECO" and not state.performanceGuard',
   "        espVisualElapsed = ");
 const code=String.raw`
 do
@@ -57,8 +57,9 @@ do
 end
 
 do
-    local function visualRate(tier, mode, rangeMeters, fps, guardLevel, motionValid, initialHz)
-        local state={performanceMode=mode,espRangeMeters=rangeMeters,performanceGuard=guardLevel>0}
+    local function visualRate(tier, mode, rangeMeters, fps, guardLevel, motionValid, initialHz, guardEnabled)
+        local state={performanceMode=mode,espRangeMeters=rangeMeters,
+            performanceGuard=guardEnabled == true or guardLevel>0}
         local CONFIG={EspCameraMotionMinFps=48, EspCameraMotionVisualHz=36, EspLongRangeMeters=350}
         local measuredFps=fps
         local perfCounters={guard={level=guardLevel}}
@@ -74,6 +75,8 @@ do
     assert(visualRate("BALANCED","AUTO",1000,60,0,true,10)==10)
     assert(visualRate("BALANCED","AUTO",700,35,0,true,8)==8)
     assert(visualRate("BALANCED","AUTO",200,60,1,true,12)==12)
+    assert(visualRate("BALANCED","AUTO",200,60,0,true,30,true)==30,
+        "Guard level zero must not re-enable camera boost above 30Hz")
     assert(visualRate("ECO","AUTO",200,60,0,true,12)==12)
     assert(visualRate("BALANCED","AUTO",200,60,0,false,24)==24)
     assert(visualRate("BALANCED","QUALITY",1000,60,0,true,60)==60)
