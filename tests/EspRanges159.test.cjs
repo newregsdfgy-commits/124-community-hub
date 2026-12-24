@@ -14,7 +14,7 @@ const keys=["espNameMaxMeters","espHealthMaxMeters","espDistanceMaxMeters","espB
 test("v1.6.2 bundles, launcher and source fragments aligned",()=>{
  assert.equal(hub,read("Visuals.lua"));
  assert.ok(hub.includes('Version = "1.6.2"'));
- assert.ok(read("Start.lua").includes("v1.6.2-esp-aim-stability-test/Visuals.lua"));
+ assert.ok(read("Start.lua").includes("820cc94eb51a152d9d36270cb99bb444cb4093f3/Visuals.lua"));
 });
 test("Five independent slider inputs use canonical ESP bounds and persistence",()=>{
  for(const key of keys){
