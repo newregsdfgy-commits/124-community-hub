@@ -19,7 +19,7 @@ test("ESP camera-motion boost cannot override long-distance AUTO budgets",()=>{
  assert.match(render,/hz = math\.max\(hz, CONFIG\.EspCameraMotionVisualHz\)/);
  assert.match(render,/hz = math\.min\(hz, CONFIG\.EspExtremeVisualHz\)/);
  assert.match(render,/hz = math\.min\(hz, CONFIG\.EspLongVisualHz\)/);
- assert.match(render,/or perfCounters\.guard\.level == 0/);
+ assert.match(render,/if tier ~= "ECO" and not state\.performanceGuard/);
 });
 test("Noclip part failures are isolated and retry readback recognizes post-write throws",()=>{
  assert.match(movement,/function movement\.recordPart\(obj\)/);
