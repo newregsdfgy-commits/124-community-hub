@@ -11,7 +11,7 @@ function between(src,start,stop){
 }
 const flags=between(tr,"local function compactEspFlags(meters, namesEnabled, healthEnabled, distanceEnabled)","local function createRender(player, character, head)");
 const validate=between(gui,"local function validatedSettings(values)","local function writeProfileFile()");
-const radius=[...overlays.matchAll(/local radiusStuds = ([^\r\n]+)\/ CONFIG\.StudMeters/g)].map(x=>x[1].trim());
+const radius=[...overlays.matchAll(/local radiusStuds = ([\s\S]*?)\/ CONFIG\.StudMeters/g)].map(x=>x[1].trim());
 assert.equal(radius.length,2,"two independent radius expressions required");
 assert.ok(radius[0].includes("espTracerMaxMeters")&&radius[1].includes("espBoxMaxMeters"));
 let script=fs.readFileSync("tests/EspRanges159.luau","utf8");
