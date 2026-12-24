@@ -12,7 +12,7 @@ const hub=read("Hub.lua");
 test("v1.6.2 source bundles and loader are pinned to the same branch",()=>{
  assert.equal(hub,read("Visuals.lua"));
  assert.ok(hub.includes('Version = "1.6.2"'));
- assert.ok(read("Start.lua").includes("v1.6.2-esp-aim-stability-test/Visuals.lua"));
+ assert.ok(read("Start.lua").includes("820cc94eb51a152d9d36270cb99bb444cb4093f3/Visuals.lua"));
 });
 test("ESP camera-motion boost cannot override long-distance AUTO budgets",()=>{
  assert.match(render,/and \(state\.performanceMode == "QUALITY"\s+or state\.espRangeMeters < CONFIG\.EspLongRangeMeters\)/);
@@ -28,7 +28,7 @@ test("Noclip part failures are isolated and retry readback recognizes post-write
  assert.match(movement,/function movement\.disableCollision\(obj\) obj\.CanCollide = false end/);
  assert.match(movement,/pcall\(movement\.disableCollision, obj\)/);
  assert.match(movement,/return checked and after == false/);
- assert.match(movement,/movement\.collisionOriginals\[obj\] = collides/);
+ assert.match(movement,/movement\.collisionOriginals\[obj\] = true/);
  assert.match(movement,/movement\.recordPart\(part\)/);
  assert.match(movement,/movement\.collisionOriginals\[part\] = nil/);
  assert.match(movement,/function movement\.hasParent\(obj\) return obj\.Parent ~= nil end/);
