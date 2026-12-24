@@ -14,7 +14,7 @@ const recoil = hub.slice(hub.indexOf("local recoil = (function()"),
 test("mirrors, launch version, previous functions retained", () => {
     assert.equal(hub, visuals);
     assert.match(hub, /Version = "1\.6\.2"/);
-    assert.match(launcher, /v1\.6\.2-esp-aim-stability-test\/Visuals\.lua/);
+    assert.match(launcher, /820cc94eb51a152d9d36270cb99bb444cb4093f3\/Visuals\.lua/);
     for (const expected of ["local function aimFrame(dt)", "local function refreshESP()",
         "function boosterPro.restoreGraphicsSliced(", "124 VISUALS  /  v",
         "local function shutdownRecoilControl()", "local function recoilFrame(dt)",
