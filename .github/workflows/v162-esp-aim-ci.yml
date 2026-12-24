@@ -10,6 +10,7 @@ on:
       - 'Hub.lua'
       - 'Visuals.lua'
       - 'Start.lua'
+      - 'Start_Performance.lua'
       - 'tools/**'
       - 'tests/**'
       - '.github/workflows/v162-esp-aim-ci.yml'
