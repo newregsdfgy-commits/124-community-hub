@@ -10,7 +10,7 @@ const gui=read("src/06_gui_runtime.lua");
 const launcher=read("Start.lua");
 test("v1.6.2 launcher stays isolated from main",()=>{
  assert.match(read("src/00_config.lua"),/Version = "1\.6\.2"/);
- assert.ok(launcher.includes("v1.6.2-esp-aim-stability-test/Visuals.lua"));
+ assert.ok(launcher.includes("820cc94eb51a152d9d36270cb99bb444cb4093f3/Visuals.lua"));
 });
 test("Fog and Atmosphere keep snapshots after partial writes",()=>{
  assert.match(player,/local writeOK, writeError = pcall\(function\(\) Lighting\[key\] = value end\)/);
