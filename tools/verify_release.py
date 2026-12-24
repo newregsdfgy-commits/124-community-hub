@@ -153,8 +153,9 @@ def main() -> int:
           and 'meters <= state.espNameMaxMeters' in hub
           and 'meters <= state.espHealthMaxMeters' in hub
           and 'meters <= state.espDistanceMaxMeters' in hub
-          and 'math.min(state.espRangeMeters, state.espBoxMaxMeters)' in hub
-          and 'math.min(state.espRangeMeters, state.espTracerMaxMeters)' in hub, failures)
+          and 'math.min(perfCounters.guard.effectiveDistance(),' in hub
+          and 'state.espBoxMaxMeters) / CONFIG.StudMeters' in hub
+          and 'state.espTracerMaxMeters) / CONFIG.StudMeters' in hub, failures)
     check("Long-range ESP motion boost respects AUTO/ECO budget",
           'state.performanceMode == "QUALITY"' in hub
           and 'or state.espRangeMeters < CONFIG.EspLongRangeMeters' in hub
