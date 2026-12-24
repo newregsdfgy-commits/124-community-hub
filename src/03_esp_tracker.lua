@@ -413,7 +413,8 @@ local function refreshESP()
     -- Рисуем ближайших, чтобы не создавать десятки дорогих Highlight.
     local candidates = espCandidateScratch
     local pool = perfCounters.espVisual.candidatePool
-    local maxStuds = state.espRangeMeters / CONFIG.StudMeters
+    -- Guard is opt-in. The radius is an *effective* cap, never saved to CUSTOM.
+    local maxStuds = perfCounters.guard.effectiveDistance() / CONFIG.StudMeters
     local maxDistanceSquared = maxStuds * maxStuds
     table.clear(candidates)
     local missingParts = 0
@@ -460,8 +461,9 @@ local function refreshESP()
     perfCounters.espVisual.missing = missingParts
     perfCounters.espVisual.deferredCreates = 0
     local createBudget = CONFIG.EspNewRendersPerScan
-    if state.performanceGuard and perfCounters.guard.level > 0 then
-        createBudget = math.min(createBudget, 2)
+    if state.performanceGuard then
+        createBudget = math.min(createBudget,
+            perfCounters.guard.level >= 2 and 1 or 2)
     end
     for i = 1, limit do
         local player = candidates[i].player
