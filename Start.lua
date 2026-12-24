@@ -19,7 +19,7 @@ pcall(function()
     if old then old:Destroy() end
 end)
 -- 124 Visuals / v1.6.2 audited key-gated launcher
-local url = "https://raw.githubusercontent.com/newregsdfgy-commits/124-community-hub/v1.6.2-esp-aim-stability-test/Visuals.lua"
+local url = "https://raw.githubusercontent.com/newregsdfgy-commits/124-community-hub/820cc94eb51a152d9d36270cb99bb444cb4093f3/Visuals.lua"
 local function failure(stage, reason)
     local text = "[124 START / " .. tostring(stage) .. "] " .. tostring(reason)
     warn(text)
@@ -31,7 +31,19 @@ local function failure(stage, reason)
     return false
 end
 print("[124 START] phase=download")
-local fetched, source = pcall(function() return game:HttpGet(url) end)
+-- Bounded wait: an unresponsive executor HTTP call must not hold the key
+-- launcher mutex forever. A late response cannot execute the payload.
+local fetched, source = false, nil
+local received = false
+task.spawn(function()
+    fetched, source = pcall(function() return game:HttpGet(url) end)
+    received = true
+end)
+local deadline = os.clock() + 15
+while not received and os.clock() < deadline do
+    task.wait(0.1)
+end
+if not received then return failure("NETWORK", "GitHub HTTP: превышено 15 секунд") end
 if not fetched then return failure("NETWORK", source) end
 print("[124 START] phase=downloaded | bytes=" .. tostring(type(source) == "string" and #source or "non-text"))
 if type(source) ~= "string" or #source < 100000 then
