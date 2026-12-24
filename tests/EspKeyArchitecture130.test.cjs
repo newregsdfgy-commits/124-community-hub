@@ -115,7 +115,7 @@ test("2D motion is driven by camera, not player re-scans", () => {
     assert.match(runtime, /CONFIG\.EspCameraMotionVisualHz/);
     assert.match(runtime, /measuredFps >= CONFIG\.EspCameraMotionMinFps/);
     assert.match(runtime, /tier ~= "ECO"/);
-    assert.match(runtime, /perfCounters\.guard\.level == 0/);
+    assert.match(runtime, /tier ~= "ECO" and not state\.performanceGuard/);
 });
 test("ESP overlay updates after camera and recoil in render priorities", () => {
     assert.match(runtime, /Enum\.RenderPriority\.Camera\.Value \+ 1/);
