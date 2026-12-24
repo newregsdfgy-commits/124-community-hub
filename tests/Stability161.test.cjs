@@ -25,8 +25,12 @@ test("ESP GUI creation is limited per scan and existing visuals still update",()
 });
 test("No Spread discovery and periodic updates do not enumerate Tool on RenderStep",()=>{
  const frame=weapons.slice(weapons.indexOf("local function recoilFrame(dt)"),weapons.indexOf("-- END RECOIL CONTROL"));
- assert.ok(frame.includes("queueSpreadRefresh()"));
+ assert.ok(!frame.includes("queueSpreadRefresh()"),"NoSpread scheduling moved out of RenderStep");
  assert.ok(!frame.includes("safeApplySpread()"));
+ const poll=weapons.slice(weapons.indexOf("function controller.spread.poll()"),
+     weapons.indexOf("local function recoilFrame(dt)"));
+ assert.match(poll,/queueSpreadRefresh\(\)/);
+ assert.match(read("src/10_run_and_cleanup.lua"),/pcall\(recoil\.spread\.poll\)/);
  assert.ok(weapons.includes("spread.discoveryList = {tool}"));
  assert.ok(!weapons.includes("tool:GetDescendants()"));
  assert.ok(weapons.includes("CONFIG.SpreadDiscoveryStepDelay"));
