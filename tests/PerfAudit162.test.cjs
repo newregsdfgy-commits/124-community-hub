@@ -20,7 +20,7 @@ test("Noclip protected handlers are reusable, including 30Hz parent validation",
  assert.doesNotMatch(record,/pcall\(function\(\)/);
  assert.match(move,/local existsOK, exists = pcall\(movement\.hasParent, part\)/);
  assert.match(config,/MiscNoclipRefreshHz = 30/);
- assert.match(move,/movement\.collisionOriginals\[obj\] = collides/);
+ assert.match(move,/movement\.collisionOriginals\[obj\] = true/);
 });
 test("Aura updates preserve all rates with zero per-tick tables",()=>{
  const a=aura.indexOf("local function updateAuraBudget(strength)");
@@ -55,5 +55,5 @@ test("Both release bundles exactly equal their ordered sources and loader stays 
  const sum=order.map(n=>read("src/"+n+".lua")).join("");
  assert.equal(read("Hub.lua"),sum);
  assert.equal(read("Visuals.lua"),sum);
- assert.match(read("Start.lua"),/v1\.6\.2-esp-aim-stability-test\/Visuals\.lua/);
+ assert.match(read("Start.lua"),/820cc94eb51a152d9d36270cb99bb444cb4093f3\/Visuals\.lua/);
 });
