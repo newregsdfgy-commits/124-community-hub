@@ -35,7 +35,7 @@ test("new Tactical ESP chips preserve all independent label controls",()=>{
 test("corner-box replaces four full edges with eight re-used partial segments",()=>{
   assert.match(overlays,/local function drawCornerBox\(item, top, bottom, thickness, color\)/);
   assert.match(overlays,/ensureShapeLines\(item, "box", 8\)/);
-  assert.equal((overlays.match(/setLine\(item\.box\[\d+\]/g)||[]).length,8);
+  assert.equal((overlays.match(/setLineXY\(item\.box\[\d+\]/g)||[]).length,8);
   assert.match(overlays,/drawCornerBox\(item, top, bottom, state\.espLineThickness, getPlayerColor\(player\)\)/);
   assert.match(cfg,/ShapeNewLinesPerDraw = 12/);
   assert.match(overlays,/local budget = math\.min\(espLimit\(\), CONFIG\.EspShapeQualityLimit\)/);
