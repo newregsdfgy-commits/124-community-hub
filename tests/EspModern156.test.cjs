@@ -47,7 +47,7 @@ test("original ESP switches, team colors, range, tracer and cleanup remain",()=>
       assert.ok(ui.includes('"'+flag+'"')||tracker.includes('state.'+flag),flag);
   for(const label of ['"ESP подсветка"','"Линия над игроками"','"2D Box"','"Имена"',
     '"Здоровье"','"Дистанция"','"Цвет команд"']) assert.ok(ui.includes(label),label);
-  assert.match(overlays,/local source = Vector2\.new\(viewportSize\.X \* 0\.5, 12\)/);
+  assert.match(overlays,/local sourceX, sourceY = viewportSize\.X \* 0\.5, 12/);
   assert.match(overlays,/clearTracers = function\(\)/);
   assert.match(overlays,/local function clearShapes\(\)/);
   assert.match(tracker,/local function deleteRender\(player\)/);
