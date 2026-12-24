@@ -13,7 +13,7 @@ const launcher=read("Start.lua");
 test("v1.6.2 entrypoints, launcher and visual-only migration",()=>{
   assert.equal(hub,visuals);
   assert.ok(hub.includes('Version = "1.6.2"'));
-  assert.ok(launcher.includes("v1.6.2-esp-aim-stability-test/Visuals.lua"));
+  assert.ok(launcher.includes("820cc94eb51a152d9d36270cb99bb444cb4093f3/Visuals.lua"));
   assert.match(tracker,/local function createRender\(player, character, head\)/);
   assert.match(tracker,/local function updatePlayer\(player, myRoot, allowCreate\)/);
   assert.match(overlays,/syncEspVisuals = function\(\)/);
