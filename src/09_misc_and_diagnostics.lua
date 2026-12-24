@@ -1422,6 +1422,7 @@ cleanup = function(safeStop)
     pcall(releaseAntiAfk)
     pcall(recoil.shutdown)
     pcall(perfCounters.session.setEnabled, false)
+    pcall(perfCounters.guard.world.shutdown)
     pcall(memoryFX.spin.reset)
     pcall(memoryFX.camera.reset)
     if aimBound then
