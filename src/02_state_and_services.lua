@@ -327,9 +327,12 @@ perfCounters.guard.world = (function()
                     task.wait()
                 end
             end
-            table.clear(world.queue)
-            table.clear(world.queued)
-            world.first, world.last, world.draining = 1, 0, false
+            -- A previous generation must not erase a newer Guard queue.
+            if generation == world.generation then
+                table.clear(world.queue)
+                table.clear(world.queued)
+                world.first, world.last, world.draining = 1, 0, false
+            end
         end)
     end
     local function enqueue(object)
@@ -635,6 +638,7 @@ local aimPro = {
     rayParams = RaycastParams.new(),
     rayIgnore = {},
     candidates = {},
+    candidateCache = setmetatable({}, {__mode = "k"}),
     wroteCamera = false, -- True only when the current AIM frame actually writes CFrame.
     allowedNames = {}, allowedNamesSource = nil,
     changed = function() end,
