@@ -24,7 +24,7 @@ test("both launchable Luau sources are exact mirrors of all 12 modules", () => {
 });
 test("v1.4.1 launch and version locked to isolated stability branch", () => {
     assert.match(hub, /Version = "1\.6\.2"/);
-    assert.match(launcher, /v1\.6\.2-esp-aim-stability-test\/Visuals\.lua/);
+    assert.match(launcher, /820cc94eb51a152d9d36270cb99bb444cb4093f3\/Visuals\.lua/);
     assert.match(launcher, /Version = "1\.6\.2"/);
 });
 test("Booster protects exact owner instances, never colliding object names", () => {
