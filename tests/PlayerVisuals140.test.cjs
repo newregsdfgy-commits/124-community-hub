@@ -104,6 +104,6 @@ test("existing weapons and ESP/UI modules stay in place", () => {
 });
 test("release and current branch are correct", () => {
   assert.match(hub, /Version = "1\.6\.2"/);
-  assert.match(loader, /v1\.6\.2-esp-aim-stability-test\/Visuals\.lua/);
+  assert.match(loader, /820cc94eb51a152d9d36270cb99bb444cb4093f3\/Visuals\.lua/);
   assert.match(loader, /Version = "1\.6\.2"/);
 });
