@@ -1675,14 +1675,18 @@ repaintPerf = addChoice(pages.MEMORY, "Режим производительно
     {value = "QUALITY", label = "QUALITY"},
 }, "performanceMode")
 addToggle(pages.MEMORY, "Performance Guard",
-    "При просадках снижает частоту Box/Skeleton, не число ESP-целей",
+    "30/16/10 Гц GUI ESP, дистанция 250/170/110 м, адаптивная нагрузка",
     "performanceGuard", function(enabled)
         perfCounters.guard.reset()
         perfCounters.guard.changed = os.clock() - CONFIG.GuardMinStepSeconds
-        if not enabled then
-            -- State is untouched; only effective visual budgets are restored.
-            perfCounters.guard.reset()
-        end
+        -- No stored ESP radius/quality settings are overwritten.
+        perfCounters.guard.world.sync()
+        if state.esp then queueESPRefresh(true) end
+    end)
+addToggle(pages.MEMORY, "Guard: облегчать эффекты карты",
+    "При Guard ON: тени, при низком FPS постэффекты и частицы; с откатом",
+    "guardWorldFx", function()
+        perfCounters.guard.world.sync()
     end)
 addToggle(pages.MEMORY, "Module CPU Monitor",
     "Измеряет время обработчиков AIM/Recoil/ESP; OFF для минимального overhead",
@@ -1699,7 +1703,7 @@ addToggle(pages.MEMORY, "Lazy Loading",
         perfCounters.lazy.prepare()
     end)
 addButton(pages.MEMORY, "Диагностика Performance",
-    "Текущий Guard, число ESP-слоёв, AIM не ограничивается", function()
+    "Уровень Guard, радиус ESP, FX карты и число ESP-слоёв", function()
         tell(perfCounters.guard.description() .. " | lazy tracer "
             .. tostring(perfCounters.lazy.tracersCreated)
             .. " / shapes " .. tostring(perfCounters.lazy.shapesCreated)
