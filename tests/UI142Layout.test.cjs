@@ -12,7 +12,7 @@ const start=read("Start.lua");
 
 test("release version and exact 12-module deterministic build",()=>{
  assert.match(hub,/Version = "1\.6\.2"/);
- assert.match(start,/v1\.6\.2-esp-aim-stability-test\/Visuals\.lua/);
+ assert.match(start,/820cc94eb51a152d9d36270cb99bb444cb4093f3\/Visuals\.lua/);
  const names=["00_config.lua","01_access_gate.lua","02_state_and_services.lua",
  "03_esp_tracker.lua","04_lighting_and_booster.lua","05_weapons_and_recoil.lua",
  "05_player_visuals.lua","06_gui_runtime.lua","07_esp_overlays.lua","08_ui_controls.lua",
