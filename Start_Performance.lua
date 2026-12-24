@@ -19,7 +19,7 @@ pcall(function()
     if old then old:Destroy() end
 end)
 -- 124 Visuals / v1.6.2 audited key-gated launcher
-local url = "https://raw.githubusercontent.com/newregsdfgy-commits/124-community-hub/ae9d80f79ccf44b018a60a0cfa32e10635203e1e/Visuals.lua"
+local url = "https://raw.githubusercontent.com/newregsdfgy-commits/124-community-hub/27494922a45773000dd4cc3d6b88ef47b495f897/Visuals.lua"
 local function failure(stage, reason)
     local text = "[124 START / " .. tostring(stage) .. "] " .. tostring(reason)
     warn(text)
