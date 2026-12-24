@@ -8,7 +8,7 @@ const config=read("src/00_config.lua"), esp=read("src/03_esp_tracker.lua"),
 test("v1.6.2 bundles and pinned launcher",()=>{
  assert.ok(config.includes('Version = "1.6.2"'));
  assert.equal(read("Hub.lua"),read("Visuals.lua"));
- assert.ok(read("Start.lua").includes("v1.6.2-esp-aim-stability-test/Visuals.lua"));
+ assert.ok(read("Start.lua").includes("820cc94eb51a152d9d36270cb99bb444cb4093f3/Visuals.lua"));
 });
 test("ESP does not drop eligible players or boxes on Guard L1/L2",()=>{
  const limit=esp.slice(esp.indexOf("local function espLimit()"),esp.indexOf("-- StreamingEnabled may give us"));
