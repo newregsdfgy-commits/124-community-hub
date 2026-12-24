@@ -6,10 +6,10 @@ const end=overlay.indexOf("local function refreshShapes()",start);
 assert.ok(start>=0 && end>start,"modern corner-box helper was not found");
 const production=overlay.slice(start,end);
 const code=String.raw`
-local Vector2 = {new=function(x,y)return {X=x,Y=y} end}
+-- Geometry is supplied as scalar coordinates by the production helper.
 local calls,hides={},0
-local function setLine(line, a, b, thick, color)
-    calls[#calls + 1]={id=line.id,a=a,b=b,thick=thick,color=color}
+local function setLineXY(line, ax, ay, bx, by, thick, color)
+    calls[#calls + 1]={id=line.id,a={X=ax,Y=ay},b={X=bx,Y=by},thick=thick,color=color}
 end
 local function hideShape(item)
     hides+=1
