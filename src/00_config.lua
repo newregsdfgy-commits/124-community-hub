@@ -127,7 +127,10 @@ local CONFIG = {
     GuardEscalateSeconds = 3, -- Fast degradation, careful recovery.
     GuardEspMaxL1 = 6, GuardEspMaxL2 = 4,
     GuardShapeMaxL1 = 4, GuardShapeMaxL2 = 2,
-    GuardVisualHzL1 = 12, GuardVisualHzL2 = 8,
+    GuardVisualHzL0 = 30, GuardVisualHzL1 = 16, GuardVisualHzL2 = 10,
+    GuardMaxRenderMetersL0 = 250, GuardMaxRenderMetersL1 = 170,
+    GuardMaxRenderMetersL2 = 110,
+    GuardFxBatch = 16, GuardFxSliceSeconds = 0.0007,
     FrameTimeWindow = 240, -- Скользящее окно; 1% low — по худшим кадрам.
     FrameTimeSpikeMs = 50,
     EspCacheIdleSeconds = 2.0, -- Переиспользование без долгих невидимых устаревших объектов.
