@@ -630,6 +630,28 @@ local state = {
 
 local alive = true
 local connections = {}
+-- Pre-UI lifecycle owner. A failed controller must be unloadable even
+-- before initializeHubUI installs the full GUI cleanup.
+local bootLifecycle = {hooks = {}}
+function bootLifecycle.stop()
+    alive = false
+    for i = #bootLifecycle.hooks, 1, -1 do
+        local fn = bootLifecycle.hooks[i]
+        bootLifecycle.hooks[i] = nil
+        local ok, err = pcall(fn)
+        if not ok then warn("[124 Visuals] Early cleanup: " .. tostring(err)) end
+    end
+    for i = #connections, 1, -1 do
+        local connection = connections[i]
+        connections[i] = nil
+        pcall(function() connection:Disconnect() end)
+    end
+    if env.ARMY124_CLEANUP == bootLifecycle.stop then
+        env.ARMY124_CLEANUP = nil
+    end
+    return true
+end
+env.ARMY124_CLEANUP = bootLifecycle.stop
 local renderData = {}
 local savedLighting = nil
 local savedGraphics = setmetatable({}, { __mode = "k" })
@@ -2078,6 +2100,7 @@ function boosterPro.stopWatchingPlayers()
     end
     table.clear(boosterPro.protectedNames)
 end
+bootLifecycle.hooks[#bootLifecycle.hooks + 1] = boosterPro.stopWatchingPlayers
 for _, person in ipairs(perfCounters.roster) do boosterPro.watchPlayer(person) end
 connect(Players.PlayerAdded, boosterPro.watchPlayer)
 connect(Players.PlayerRemoving, boosterPro.unwatchPlayer)
@@ -3622,6 +3645,7 @@ local function shutdownRecoilControl()
     disconnectRecoilConnections(recoilCharacterConnections)
     equipRecoilTool(nil)
 end
+bootLifecycle.hooks[#bootLifecycle.hooks + 1] = shutdownRecoilControl
 
 connect(LocalPlayer.CharacterAdded, bindRecoilCharacter)
 connect(LocalPlayer.CharacterRemoving, function(character)
@@ -4523,6 +4547,7 @@ local playerFX = (function()
     end)
     return controller
 end)()
+bootLifecycle.hooks[#bootLifecycle.hooks + 1] = playerFX.shutdown
 
 -- Bootstrap registered BEFORE creating any new ScreenGui or UI input handlers.
 -- The UI section runs inside its own function: Luau permits 200 locals per
@@ -4538,6 +4563,7 @@ local function abortPartialHub()
     state.playerWeatherEnabled, state.playerEnvironmentEnabled = false, false
     -- No scene-owned FX can survive an abort during UI initialization.
     pcall(playerFX.shutdown)
+    pcall(perfCounters.session.setEnabled, false)
     if boosterPro.privateMusic and boosterPro.privateMusic.shutdown then
         pcall(boosterPro.privateMusic.shutdown)
     end
@@ -5148,6 +5174,14 @@ local function applySettingsGuard(action)
 end
 
 local function applySettings(incoming, autoLoad)
+    -- Snapshot primitive settings before any controller has side effects.
+    local previousState = {}
+    for key, value in pairs(state) do
+        local kind = type(value)
+        if kind == "boolean" or kind == "number" or kind == "string" then
+            previousState[key] = value
+        end
+    end
     local ok, err = applySettingsGuard(function()
     local sanitized = validatedSettings(incoming)
     local wasBooster = state.booster
@@ -5231,7 +5265,8 @@ local function applySettings(incoming, autoLoad)
     if wasBooster ~= state.booster or (state.booster and oldBoosterMode ~= state.boosterMode) then
         setBooster(state.booster, wasBooster and state.booster)
     end
-    pcall(applyLighting)
+    local lightingOK, lightingErr = pcall(applyLighting)
+    if not lightingOK then error("Lighting: " .. tostring(lightingErr), 0) end
     if playerFX then playerFX.sync() end
     setAimEnabled(state.aimbot, false)
     recoil.reset()
@@ -5242,8 +5277,10 @@ local function applySettings(incoming, autoLoad)
     memoryFX.spin.reset()
     memoryFX.camera.apply()
     if boosterPro.movement then boosterPro.movement.sync() end
-    if state.noSpread then pcall(recoil.applySpread)
-    else pcall(recoil.restoreSpread) end
+    local spreadOK, spreadErr
+    if state.noSpread then spreadOK, spreadErr = pcall(recoil.applySpread)
+    else spreadOK, spreadErr = pcall(recoil.restoreSpread) end
+    if not spreadOK then error("Spread: " .. tostring(spreadErr), 0) end
     if boosterPro.privateMusic and boosterPro.privateMusic.refresh then
         pcall(boosterPro.privateMusic.refresh)
     end
@@ -5255,8 +5292,35 @@ local function applySettings(incoming, autoLoad)
     aimPro.reset()
     end)
     if not ok then
+        local boosterChanged = state.booster ~= previousState.booster
+            or state.boosterMode ~= previousState.boosterMode
+        for key, value in pairs(previousState) do state[key] = value end
+        local rollbackTasks = {
+            {"Booster", function()
+                if boosterChanged then setBooster(state.booster, false) end
+            end},
+            {"Lighting", applyLighting},
+            {"Player FX", function() if playerFX then playerFX.sync() end end},
+            {"AIM", function() setAimEnabled(state.aimbot, false) end},
+            {"Recoil", recoil.reset},
+            {"Spread", function()
+                if state.noSpread then recoil.applySpread() else recoil.restoreSpread() end
+            end},
+            {"Movement", function()
+                if boosterPro.movement then boosterPro.movement.sync() end
+            end},
+            {"Camera", memoryFX.camera.apply},
+            {"Spin", memoryFX.spin.reset},
+        }
+        for _, taskInfo in ipairs(rollbackTasks) do
+            local restored, why = pcall(taskInfo[2])
+            if not restored then
+                warn("[124 Visuals] Profile rollback " .. taskInfo[1]
+                    .. ": " .. tostring(why))
+            end
+        end
         warn("[124 Community Visuals] Ошибка применения профиля: " .. tostring(err))
-        pcall(tell, "Ошибка применения профиля. Проверь Output.")
+        pcall(tell, "Профиль не применён полностью. Выполнен откат; проверь Output.")
         return false
     end
     for _, update in pairs(refreshToggles) do pcall(update) end
@@ -8072,13 +8136,15 @@ function movement.recordPart(obj)
     if not obj:IsA("BasePart") then return true end
     local readOK, collides = pcall(movement.readCollision, obj)
     if not readOK then return false end
-    if movement.collisionOriginals[obj] == nil then
-        movement.collisionOriginals[obj] = collides
-    end
     if collides then
+        -- A game-side change from false to true supersedes our old baseline.
+        movement.collisionOriginals[obj] = true
         pcall(movement.disableCollision, obj)
         local checked, after = pcall(movement.readCollision, obj)
         return checked and after == false
+    end
+    if movement.collisionOriginals[obj] == nil then
+        movement.collisionOriginals[obj] = false
     end
     return true
 end
@@ -10226,6 +10292,8 @@ end
 
 cleanup = function(safeStop)
     if not alive then return end
+    -- Disable callbacks before a potentially yielding executor writefile.
+    alive = false
     -- Only explicit Safety Stop stores disabled feature values. Normal unload
     -- leaves the selected CUSTOM profile intact for the next launch.
     if safeStop == true then
@@ -10252,8 +10320,7 @@ cleanup = function(safeStop)
         if game.PlaceId == CONFIG.OriginalPlaceId then env.ARMY124_SAFE_BOOT = true end
     end
     pcall(flushConfig)
-    -- Stop new work *before* any yield, Terrain writes or graphics rollback.
-    alive = false
+    -- Callbacks were already disabled before the profile flush.
     -- Отключаем старый экземпляр до каких-либо ожидающих task.wait().
     boosterPro.cleanupStartedAt = os.clock()
     state.esp = false
