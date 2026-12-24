@@ -10,7 +10,7 @@ const launcher=fs.readFileSync("Start.lua","utf8");
 test("v1.6.2 launcher and deterministic bundles match",()=>{
     assert.equal(hub,visuals);
     assert.ok(hub.includes('Version = "1.6.2"'));
-    assert.ok(launcher.includes("v1.6.2-esp-aim-stability-test/Visuals.lua"));
+    assert.ok(launcher.includes("820cc94eb51a152d9d36270cb99bb444cb4093f3/Visuals.lua"));
 });
 test("camera original values are stored per camera and overwritten only by our owned writes",()=>{
     assert.match(gui,/written = setmetatable\(\{\}, \{__mode = "k"\}\)/);
