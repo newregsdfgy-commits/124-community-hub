@@ -73,7 +73,7 @@ local aimNextScan=0
 local now=1
 local os={clock=function() return now end}
 local aimPro={
- camera=camera,rayParams={},rayIgnore={},candidates={},
+ camera=camera,rayParams={},rayIgnore={},candidates={},candidateCache={},
  nextLos=0,blockedSince=0,transientSince=0,wroteCamera=false
 }
 function aimPro.reset()
@@ -95,9 +95,12 @@ end}
 const checks=String.raw`
 local function step(time, scan)
  now=time
- if scan~=false then aimNextScan=0 end
+ if scan~=false then
+   aimNextScan=0
+   aimScanHeartbeat() -- all target acquisition and raycasts happen off-render
+ end
  local count=lookAtCalls
- aimFrame(1/60)
+ aimFrame(1/60) -- render phase owns only camera steering
  return lookAtCalls>count
 end
 assert(step(1.00),"initial target acquired")
