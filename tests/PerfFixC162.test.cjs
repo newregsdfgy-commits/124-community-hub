@@ -29,5 +29,5 @@ test("Nocturne release bundles equal the 12 production source modules",()=>{
  const built=names.map(n=>text("src/"+n+".lua")).join("");
  assert.equal(text("Hub.lua"),built);
  assert.equal(text("Visuals.lua"),built);
- assert.match(text("Start.lua"),/v1\.6\.2-esp-aim-stability-test\/Visuals\.lua/);
+ assert.match(text("Start.lua"),/820cc94eb51a152d9d36270cb99bb444cb4093f3\/Visuals\.lua/);
 });
