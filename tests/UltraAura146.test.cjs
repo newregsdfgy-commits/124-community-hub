@@ -30,7 +30,7 @@ test("new settings are saved, validated and editable",()=>{
  assert.match(ui,/"playerGlowPulse", function\(\) playerFX\.syncAvatar\(\) end/);
 });
 test("v1.6.2 launcher and source bundles are consistent",()=>{
- assert.match(read("Start.lua"),/v1\.6\.2-esp-aim-stability-test\/Visuals\.lua/);
+ assert.match(read("Start.lua"),/820cc94eb51a152d9d36270cb99bb444cb4093f3\/Visuals\.lua/);
  assert.equal(read("Hub.lua"),read("Visuals.lua"));
  assert.match(read("Hub.lua"),/Version = "1\.6\.2"/);
 });
