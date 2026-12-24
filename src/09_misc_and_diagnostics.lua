@@ -1360,6 +1360,8 @@ end
 
 cleanup = function(safeStop)
     if not alive then return end
+    -- Disable callbacks before a potentially yielding executor writefile.
+    alive = false
     -- Only explicit Safety Stop stores disabled feature values. Normal unload
     -- leaves the selected CUSTOM profile intact for the next launch.
     if safeStop == true then
@@ -1386,8 +1388,7 @@ cleanup = function(safeStop)
         if game.PlaceId == CONFIG.OriginalPlaceId then env.ARMY124_SAFE_BOOT = true end
     end
     pcall(flushConfig)
-    -- Stop new work *before* any yield, Terrain writes or graphics rollback.
-    alive = false
+    -- Callbacks were already disabled before the profile flush.
     -- Отключаем старый экземпляр до каких-либо ожидающих task.wait().
     boosterPro.cleanupStartedAt = os.clock()
     state.esp = false
