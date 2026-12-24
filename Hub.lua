@@ -3378,6 +3378,8 @@ local function aimFrame(dt)
         or not (aimHeldMouse or aimHeldTouch or aimHeldKey)
         or not aimPro.equippedTool() then
         aimTarget = nil
+        aimPro.transientSince = 0
+        aimPro.blockedSince = 0
         return
     end
     if not camera or isRobloxMenuOpen()
@@ -3388,7 +3390,13 @@ local function aimFrame(dt)
     if not part or not part.Parent or not current.player
         or current.player.Character ~= current.character
         or not current.humanoid or current.humanoid.Health <= 0
-        or sameTeam(current.player) then return end
+        or sameTeam(current.player) then
+        -- A part can stream out between scheduled selection and camera draw.
+        -- Suppress any stale camera motion; scheduler owns reacquisition/LOS.
+        current.blocked = true
+        aimNextScan = 0
+        return
+    end
     local origin = camera.CFrame.Position
     local predicted = predictedPoint(part)
     local look = predicted - origin
