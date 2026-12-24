@@ -12,6 +12,7 @@ local function abortPartialHub()
     state.playerWeatherEnabled, state.playerEnvironmentEnabled = false, false
     -- No scene-owned FX can survive an abort during UI initialization.
     pcall(playerFX.shutdown)
+    pcall(perfCounters.session.setEnabled, false)
     if boosterPro.privateMusic and boosterPro.privateMusic.shutdown then
         pcall(boosterPro.privateMusic.shutdown)
     end
@@ -622,6 +623,14 @@ local function applySettingsGuard(action)
 end
 
 local function applySettings(incoming, autoLoad)
+    -- Snapshot primitive settings before any controller has side effects.
+    local previousState = {}
+    for key, value in pairs(state) do
+        local kind = type(value)
+        if kind == "boolean" or kind == "number" or kind == "string" then
+            previousState[key] = value
+        end
+    end
     local ok, err = applySettingsGuard(function()
     local sanitized = validatedSettings(incoming)
     local wasBooster = state.booster
@@ -705,7 +714,8 @@ local function applySettings(incoming, autoLoad)
     if wasBooster ~= state.booster or (state.booster and oldBoosterMode ~= state.boosterMode) then
         setBooster(state.booster, wasBooster and state.booster)
     end
-    pcall(applyLighting)
+    local lightingOK, lightingErr = pcall(applyLighting)
+    if not lightingOK then error("Lighting: " .. tostring(lightingErr), 0) end
     if playerFX then playerFX.sync() end
     setAimEnabled(state.aimbot, false)
     recoil.reset()
@@ -716,8 +726,10 @@ local function applySettings(incoming, autoLoad)
     memoryFX.spin.reset()
     memoryFX.camera.apply()
     if boosterPro.movement then boosterPro.movement.sync() end
-    if state.noSpread then pcall(recoil.applySpread)
-    else pcall(recoil.restoreSpread) end
+    local spreadOK, spreadErr
+    if state.noSpread then spreadOK, spreadErr = pcall(recoil.applySpread)
+    else spreadOK, spreadErr = pcall(recoil.restoreSpread) end
+    if not spreadOK then error("Spread: " .. tostring(spreadErr), 0) end
     if boosterPro.privateMusic and boosterPro.privateMusic.refresh then
         pcall(boosterPro.privateMusic.refresh)
     end
@@ -729,8 +741,35 @@ local function applySettings(incoming, autoLoad)
     aimPro.reset()
     end)
     if not ok then
+        local boosterChanged = state.booster ~= previousState.booster
+            or state.boosterMode ~= previousState.boosterMode
+        for key, value in pairs(previousState) do state[key] = value end
+        local rollbackTasks = {
+            {"Booster", function()
+                if boosterChanged then setBooster(state.booster, false) end
+            end},
+            {"Lighting", applyLighting},
+            {"Player FX", function() if playerFX then playerFX.sync() end end},
+            {"AIM", function() setAimEnabled(state.aimbot, false) end},
+            {"Recoil", recoil.reset},
+            {"Spread", function()
+                if state.noSpread then recoil.applySpread() else recoil.restoreSpread() end
+            end},
+            {"Movement", function()
+                if boosterPro.movement then boosterPro.movement.sync() end
+            end},
+            {"Camera", memoryFX.camera.apply},
+            {"Spin", memoryFX.spin.reset},
+        }
+        for _, taskInfo in ipairs(rollbackTasks) do
+            local restored, why = pcall(taskInfo[2])
+            if not restored then
+                warn("[124 Visuals] Profile rollback " .. taskInfo[1]
+                    .. ": " .. tostring(why))
+            end
+        end
         warn("[124 Community Visuals] Ошибка применения профиля: " .. tostring(err))
-        pcall(tell, "Ошибка применения профиля. Проверь Output.")
+        pcall(tell, "Профиль не применён полностью. Выполнен откат; проверь Output.")
         return false
     end
     for _, update in pairs(refreshToggles) do pcall(update) end
