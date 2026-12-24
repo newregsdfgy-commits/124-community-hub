@@ -43,4 +43,8 @@ test("AIM candidates and ESP geometry reuse data",()=>{
  assert.match(state,/candidateCache = setmetatable\(\{\}, \{__mode = "k"\}\)/);
  assert.match(aim,/aimPro\.candidateCache\[player\]/);
  assert.match(overlays,/local dx, dy = screenPosition\.X - sourceX/);
+ const corners=overlays.slice(overlays.indexOf("local function drawCornerBox"),
+     overlays.indexOf("local function refreshShapes()"));
+ assert.doesNotMatch(corners,/Vector2\.new/);
+ assert.equal((corners.match(/setLineXY\(item\.box\[/g)||[]).length,8);
 });
