@@ -68,6 +68,14 @@ task.spawn(function()
         elseif aimTarget then
             aimPro.reset()
         end
+        -- Reuse the same off-render scheduler for NoSpread verification.
+        if state.noSpread then
+            local ok, err = pcall(recoil.spread.poll)
+            if not ok and os.clock() - aimScanErrorAt >= 3 then
+                aimScanErrorAt = os.clock()
+                warn("[124 Visuals] Spread scheduler: " .. tostring(err))
+            end
+        end
         task.wait(engaged and (state.performanceGuard
             and (perfCounters.guard.level >= 2 and 0.10 or 0.075)
             or 0.06) or 0.18)
