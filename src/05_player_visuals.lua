@@ -737,4 +737,5 @@ local playerFX = (function()
     end)
     return controller
 end)()
+bootLifecycle.hooks[#bootLifecycle.hooks + 1] = playerFX.shutdown
 
