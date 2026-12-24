@@ -1050,8 +1050,18 @@ local function examineTarget(camera, player, part, myRoot, center, fovLimit, wit
     end
     if pixelSquared > fovLimit * fovLimit then return nil end
     if withLos and not canSee(camera, point, character) then return nil end
-    return {player = player, part = part, character = character,
-        humanoid = hum, pixelsSquared = pixelSquared, distanceSquared = distanceSquared}
+    -- One cached candidate record per Player (weak key), not a new table
+    -- for every candidate on every scheduled target scan.
+    local candidate = aimPro.candidateCache[player]
+    if not candidate then
+        candidate = {}
+        aimPro.candidateCache[player] = candidate
+    end
+    candidate.player, candidate.part, candidate.character = player, part, character
+    candidate.humanoid = hum
+    candidate.pixelsSquared, candidate.distanceSquared = pixelSquared, distanceSquared
+    candidate.blocked = nil
+    return candidate
 end
 
 local function aimCandidateBefore(a, b)
@@ -1066,15 +1076,15 @@ local function aimCandidateBefore(a, b)
     return a.player.UserId < b.player.UserId
 end
 
+local function aimScanDone(result, started)
+    perfCounters.aimScanMs = math.floor((os.clock() - started) * 10000 + 0.5) / 10
+    return result
+end
 local function findAimTarget(camera)
     local scanStarted = os.clock()
-    local function done(result)
-        perfCounters.aimScanMs = math.floor((os.clock() - scanStarted) * 10000 + 0.5) / 10
-        return result
-    end
     local me = LocalPlayer.Character
     local myRoot = me and me:FindFirstChild("HumanoidRootPart")
-    if not myRoot then return done(nil) end
+    if not myRoot then return aimScanDone(nil, scanStarted) end
     local viewport = camera.ViewportSize
     local center = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
     local fov = state.aimFovPixels
@@ -1091,14 +1101,14 @@ local function findAimTarget(camera)
                 aimPro.transientSince = 0
                 if not state.visibleCheck or canSee(camera, chosen.Position, kept.character) then
                     aimPro.blockedSince = 0
-                    return done(kept)
+                    return aimScanDone(kept, scanStarted)
                 end
                 -- Краткая потеря LOS: не вести камеру сквозь препятствие.
                 local now = os.clock()
                 if aimPro.blockedSince == 0 then aimPro.blockedSince = now end
                 if now - aimPro.blockedSince < CONFIG.AimOcclusionGraceSeconds then
                     kept.blocked = true
-                    return done(kept)
+                    return aimScanDone(kept, scanStarted)
                 end
             else
                 -- Проекция/FOV/стриминг могут пропасть на один кадр. Пока
@@ -1116,7 +1126,7 @@ local function findAimTarget(camera)
                     end
                     if scanStarted - aimPro.transientSince < CONFIG.AimTransientGraceSeconds then
                         locked.blocked = true
-                        return done(locked)
+                        return aimScanDone(locked, scanStarted)
                     end
                 end
             end
@@ -1143,7 +1153,7 @@ local function findAimTarget(camera)
             end
         end
     end
-    if not state.visibleCheck then return done(best) end
+    if not state.visibleCheck then return aimScanDone(best, scanStarted) end
     table.sort(candidates, aimCandidateBefore)
     local tested = 0
     for _, candidate in ipairs(candidates) do
@@ -1151,12 +1161,12 @@ local function findAimTarget(camera)
         tested = tested + 1
         if canSee(camera, candidate.part.Position, candidate.character) then
             aimPro.blockedSince = 0
-            return done(candidate)
+            return aimScanDone(candidate, scanStarted)
         end
     end
     aimPro.blockedSince = 0
     aimPro.transientSince = 0
-    return done(nil)
+    return aimScanDone(nil, scanStarted)
 end
 
 -- Один и тот же безопасный источник статуса системного меню для AIM и горячих клавиш.
@@ -1166,19 +1176,16 @@ local function isRobloxMenuOpen()
     return ok and open == true
 end
 
-local function aimFrame(dt)
-    -- Recoil runs after AIM. Never report stale ownership from an earlier frame.
-    aimPro.wroteCamera = false
-    local camera = Workspace.CurrentCamera
-    if aimPro.camera ~= camera then
-        aimPro.reset()
-        aimPro.camera = camera
-    end
-    -- Отсутствие Tool — абсолютный запрет движения камеры, даже при F6/ПКМ/touch.
-    if not alive or not state.aimbot or not (aimHeldMouse or aimHeldTouch or aimHeldKey)
+local function aimScanHeartbeat()
+    if not alive or not state.aimbot
+        or not (aimHeldMouse or aimHeldTouch or aimHeldKey)
         or not aimPro.equippedTool() then
         aimTarget = nil
-        aimPro.transientSince = 0
+        return
+    end
+    local camera = Workspace.CurrentCamera
+    if not camera then
+        aimTarget = nil
         return
     end
     if isRobloxMenuOpen() then
@@ -1186,7 +1193,10 @@ local function aimFrame(dt)
         return
     end
     if UserInputService:GetFocusedTextBox() ~= nil then return end
-    if not camera then aimTarget = nil; aimPro.transientSince = 0; return end
+    if aimPro.camera ~= camera then
+        aimPro.reset()
+        aimPro.camera = camera
+    end
     local now = os.clock()
     local tier = perfTier()
     local scanEvery = tier == "ECO" and 0.24
@@ -1194,7 +1204,7 @@ local function aimFrame(dt)
     local losInterval = tier == "ECO" and CONFIG.AimLosEcoSeconds
         or tier == "QUALITY" and CONFIG.AimLosQualitySeconds
         or CONFIG.AimLosBalancedSeconds
-    local scannedThisFrame = false
+    local scannedThisPass = false
     if now >= aimNextScan then
         aimNextScan = now + scanEvery
         local previous = aimTarget
@@ -1203,7 +1213,7 @@ local function aimFrame(dt)
             aimPro.blockedSince = 0
             aimPro.transientSince = 0
         end
-        scannedThisFrame = true
+        scannedThisPass = true
         if aimTarget then
             -- Новый поиск уже сделал LOS при включённом Visible Check.
             aimPro.nextLos = now + losInterval
@@ -1254,7 +1264,7 @@ local function aimFrame(dt)
     end
     -- Проверка видимости прицеливания остаётся активной, но Raycast реже.
     aimPro.transientSince = 0
-    if state.visibleCheck and not scannedThisFrame and now >= aimPro.nextLos then
+    if state.visibleCheck and not scannedThisPass and now >= aimPro.nextLos then
         if not canSee(camera, point, current.character) then
             if state.targetLock then
                 if aimPro.blockedSince == 0 then aimPro.blockedSince = now end
@@ -1272,6 +1282,33 @@ local function aimFrame(dt)
         aimPro.blockedSince = 0
         aimPro.nextLos = now + losInterval
     end
+end
+
+-- Render-critical path: only current target validation and camera steering.
+local function aimFrame(dt)
+    aimPro.wroteCamera = false
+    local camera = Workspace.CurrentCamera
+    if aimPro.camera ~= camera then
+        aimPro.reset()
+        aimPro.camera = camera
+        return
+    end
+    if not alive or not state.aimbot
+        or not (aimHeldMouse or aimHeldTouch or aimHeldKey)
+        or not aimPro.equippedTool() then
+        aimTarget = nil
+        return
+    end
+    if not camera or isRobloxMenuOpen()
+        or UserInputService:GetFocusedTextBox() ~= nil then return end
+    local current = aimTarget
+    if not current or current.blocked then return end
+    local part = current.part
+    if not part or not part.Parent or not current.player
+        or current.player.Character ~= current.character
+        or not current.humanoid or current.humanoid.Health <= 0
+        or sameTeam(current.player) then return end
+    local origin = camera.CFrame.Position
     local predicted = predictedPoint(part)
     local look = predicted - origin
     local lengthSquared = look:Dot(look)
