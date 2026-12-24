@@ -39,8 +39,8 @@ test("Name, HP bar and distance labels independently obey user ranges",()=>{
  assert.match(tr,/setIfDifferent\(item\.healthFill, "Size", UDim2\.new\(hpFraction, 0, 1, 0\)\)/);
 });
 test("Boxes and tracers have separate radii capped by master ESP",()=>{
- assert.match(overlays,/local radiusStuds = math\.min\(state\.espRangeMeters, state\.espTracerMaxMeters\) \/ CONFIG\.StudMeters/);
- assert.match(overlays,/local radiusStuds = math\.min\(state\.espRangeMeters, state\.espBoxMaxMeters\) \/ CONFIG\.StudMeters/);
+ assert.match(overlays,/local radiusStuds = math\.min\(perfCounters\.guard\.effectiveDistance\(\),\s+state\.espTracerMaxMeters\) \/ CONFIG\.StudMeters/);
+ assert.match(overlays,/local radiusStuds = math\.min\(perfCounters\.guard\.effectiveDistance\(\),\s+state\.espBoxMaxMeters\) \/ CONFIG\.StudMeters/);
  assert.match(overlays,/perfCounters\.espWithinRange\(root, myRoot, radiusSquared\)/);
  assert.match(overlays,/ensureShapeLines\(item, "box", 8\)/);
 });
