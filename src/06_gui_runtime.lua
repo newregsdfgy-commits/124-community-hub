@@ -13,6 +13,7 @@ local function abortPartialHub()
     -- No scene-owned FX can survive an abort during UI initialization.
     pcall(playerFX.shutdown)
     pcall(perfCounters.session.setEnabled, false)
+    pcall(perfCounters.guard.world.shutdown)
     if boosterPro.privateMusic and boosterPro.privateMusic.shutdown then
         pcall(boosterPro.privateMusic.shutdown)
     end
@@ -435,7 +436,7 @@ local storedKeys = {
     "esp", "tracers", "names", "health", "distance", "teamColors", "espBox",
     "espEnemyOnly", "crosshairLocal", "espRangeMeters", "espMaxTargets", "espColorPreset", "espLineThickness", "performanceMode",
     "espNameMaxMeters", "espHealthMaxMeters", "espDistanceMaxMeters", "espBoxMaxMeters", "espTracerMaxMeters",
-    "performanceGuard", "moduleCpuMonitor", "lazyLoading",
+    "performanceGuard", "guardWorldFx", "moduleCpuMonitor", "lazyLoading",
     "sessionDiagnostics",
     "aimbot", "aimRangeMeters", "aimSmoothness", "aimSmoothX", "aimSmoothY",
     "prediction", "predictionSeconds", "targetLock", "aimFovPixels", "aimMode",
@@ -722,6 +723,7 @@ local function applySettings(incoming, autoLoad)
     perfCounters.session.setEnabled(state.sessionDiagnostics)
     perfCounters.lazy.prepare()
     if not state.performanceGuard then perfCounters.guard.reset() end
+    perfCounters.guard.world.sync()
     if not state.moduleCpuMonitor then perfCounters.cpu.reset() end
     memoryFX.spin.reset()
     memoryFX.camera.apply()
@@ -749,6 +751,7 @@ local function applySettings(incoming, autoLoad)
                 if boosterChanged then setBooster(state.booster, false) end
             end},
             {"Lighting", applyLighting},
+            {"Guard FX", perfCounters.guard.world.sync},
             {"Player FX", function() if playerFX then playerFX.sync() end end},
             {"AIM", function() setAimEnabled(state.aimbot, false) end},
             {"Recoil", recoil.reset},
@@ -1754,6 +1757,7 @@ do
     action("Toggle Guard", "", function()
         state.performanceGuard = not state.performanceGuard
         perfCounters.guard.reset()
+        perfCounters.guard.world.sync()
         if refreshToggles.performanceGuard then
             pcall(refreshToggles.performanceGuard)
         end
