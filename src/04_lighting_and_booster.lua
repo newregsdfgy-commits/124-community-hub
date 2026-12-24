@@ -1317,7 +1317,8 @@ local function aimFrame(dt)
     if lengthSquared ~= lengthSquared or lengthSquared <= 0.0025
         or lengthSquared == math.huge then
         aimTarget = nil
-        aimNextScan = math.min(aimNextScan, now + CONFIG.AimLostRescanSeconds)
+        -- Let the off-render scheduler reacquire immediately; no clock work here.
+        aimNextScan = 0
         return
     end
     local goal = CFrame.lookAt(origin, predicted)
