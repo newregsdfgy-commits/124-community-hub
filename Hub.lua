@@ -770,7 +770,7 @@ end
 -- no Descendants scan on a render callback, and no Drawing API dependency.
 perfCounters.guard.world = (function()
     local world = {
-        enabled = false, level = -1, generation = 0, restoring = false,
+        enabled = false, level = -1, scannedLevel = -1, generation = 0, restoring = false,
         saved = setmetatable({}, {__mode = "k"}),
         known = setmetatable({}, {__mode = "k"}),
         queue = {}, first = 1, last = 0, queued = setmetatable({}, {__mode = "k"}),
@@ -888,9 +888,10 @@ perfCounters.guard.world = (function()
             end
         end)
     end
-    local function enqueue(object)
-        if not world.enabled or not object
-            or not classLevel[object.ClassName] or world.queued[object] then return end
+    local function enqueue(object, force)
+        if not world.enabled or not object or world.queued[object] then return end
+        local threshold = classLevel[object.ClassName]
+        if not threshold or (not force and threshold > world.level) then return end
         world.last = world.last + 1
         world.queue[world.last] = object
         world.queued[object] = true
@@ -900,9 +901,12 @@ perfCounters.guard.world = (function()
         if world.scanRunning then return end
         world.scanRunning = true
         local generation = world.generation
+        local scanLevel = world.level
         task.spawn(function()
-            -- Depth-first bounded walk, never GetDescendants() or a per-frame scan.
-            local stack = {Workspace, Lighting}
+            -- L0 only disables shadows; avoid walking the entire Workspace.
+            -- L1 inspects Lighting post effects; L2 additionally walks Workspace.
+            local stack = {Lighting}
+            if scanLevel >= 2 then stack[#stack + 1] = Workspace end
             local count, started = 0, os.clock()
             while world.enabled and world.generation == generation and #stack > 0 do
                 local parent = stack[#stack]
@@ -925,7 +929,10 @@ perfCounters.guard.world = (function()
                     task.wait()
                 end
             end
-            world.scanRunning = false
+            if generation == world.generation then
+                world.scanRunning = false
+                world.scannedLevel = scanLevel
+            end
         end)
     end
     local function restoreAll()
@@ -962,6 +969,7 @@ perfCounters.guard.world = (function()
                 table.clear(world.queue)
                 table.clear(world.queued)
                 world.first, world.last, world.draining = 1, 0, false
+                world.scanRunning, world.scannedLevel = false, -1
                 restoreAll()
             elseif world.shadowOriginal ~= nil then
                 shadowRestore()
@@ -972,15 +980,18 @@ perfCounters.guard.world = (function()
         if not world.enabled then
             world.enabled = true
             world.generation = world.generation + 1
-            world.level = perfCounters.guard.level
+            world.level, world.scannedLevel = perfCounters.guard.level, -1
             world.watchers[1] = Workspace.DescendantAdded:Connect(enqueue)
             world.watchers[2] = Lighting.DescendantAdded:Connect(enqueue)
-            scanExisting()
         elseif world.level ~= perfCounters.guard.level then
             world.level = perfCounters.guard.level
             -- Existing decorative objects are cached with weak keys; rescan
             -- only those, rather than traversing Workspace on every level.
-            for object in pairs(world.known) do enqueue(object) end
+            for object in pairs(world.known) do enqueue(object, true) end
+        end
+        if world.level > world.scannedLevel and not world.scanRunning then
+            if world.level == 0 then world.scannedLevel = 0
+            else scanExisting() end
         end
         shadowApply()
     end
@@ -994,6 +1005,7 @@ perfCounters.guard.world = (function()
         table.clear(world.queue)
         table.clear(world.queued)
         world.first, world.last = 1, 0
+        world.scanRunning, world.scannedLevel = false, -1
         -- Cleanup may yield, as the existing Booster restoration already does.
         local count, started = 0, os.clock()
         for object in pairs(world.saved) do
