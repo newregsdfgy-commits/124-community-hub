@@ -2,7 +2,7 @@
 const fs=require("node:fs"),assert=require("node:assert/strict");
 const overlay=fs.readFileSync("src/07_esp_overlays.lua","utf8");
 const start=overlay.indexOf("local function drawCornerBox(item, top, bottom, thickness, color)");
-const end=overlay.indexOf("local function refreshShapes()",start);
+const end=overlay.indexOf("-- Persist the sweep across render callbacks;",start);
 assert.ok(start>=0 && end>start,"modern corner-box helper was not found");
 const production=overlay.slice(start,end);
 const code=String.raw`
