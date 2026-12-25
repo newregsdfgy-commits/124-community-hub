@@ -205,9 +205,14 @@ local function drawCornerBox(item, top, bottom, thickness, color)
     setLineXY(item.box[8], right, bottomY - cornerY, right, bottomY, thickness, color)
 end
 
+-- Persist the sweep across render callbacks; no yielding inside a render hook.
+local shapeDrawCursor, shapeDrawPass, shapeDonePass, shapeMaintenancePass = 1, 0, 0, 0
+local shapeDrawCount = 0
+local shapeFootOffset = Vector3.new(0, 3, 0)
 local function refreshShapes()
     if not alive or not state.esp or not state.espBox then
         if next(shapeData) ~= nil then clearShapes() end
+        shapeDrawCursor, shapeDrawCount = 1, 0
         return
     end
     local camera = Workspace.CurrentCamera
@@ -217,74 +222,118 @@ local function refreshShapes()
     if not camera or not shapeGui or not shapeGui.Parent then
         for _, item in pairs(shapeData) do hideShape(item) end
         perfCounters.shapeCount = 0
+        shapeDrawCursor = 1
         return
     end
     local _, myRoot = espParts(LocalPlayer.Character)
     if not myRoot then
         for _, item in pairs(shapeData) do hideShape(item) end
         perfCounters.shapeCount = 0
+        shapeDrawCursor = 1
         return
     end
-    local activeCount, active = 0, perfCounters.espVisual.active
+
+    local active = perfCounters.espVisual.active
     local radiusStuds = math.min(perfCounters.guard.effectiveDistance(),
         state.espBoxMaxMeters) / CONFIG.StudMeters
     local radiusSquared = radiusStuds * radiusStuds
-    -- ESP 2.1: performance tiers may reduce draw Hz and new GUI quotas,
-    -- but must never evict a valid box merely because FPS crossed a boundary.
-    -- The stable cap of 32 bounds 2D objects across all performance modes.
+    -- Stable total box cap across all FPS tiers; batch size changes, not eligibility.
     local budget = math.min(espLimit(), CONFIG.EspShapeQualityLimit)
-    table.clear(active)
-    for _, player in ipairs(perfCounters.espVisual.ordered) do
-        if activeCount >= budget then break end
+    local ordered = perfCounters.espVisual.ordered
+    local count = #ordered
+    if shapeDrawCursor > count then shapeDrawCursor = 1 end
+    if shapeDrawCursor == 1 then
+        shapeDrawPass = shapeDrawPass + 1
+        shapeDrawCount = 0
+        table.clear(active)
+    end
+    local last = math.min(count, shapeDrawCursor + espVisualBatch(count) - 1)
+    local myPosition = myRoot.Position
+    for i = shapeDrawCursor, last do
+        if shapeDrawCount >= budget then break end
+        local player = ordered[i]
         local info = renderData[player]
         local char = info and info.character
-        local head, root, hum = info and info.head, info and info.root, info and info.humanoid
-        if info and player.Parent == Players and head and head.Parent == char
-            and root and root.Parent == char
-            and (not hum or (hum.Parent == char and hum.Health > 0))
-            and player.Character == char
-            and (not state.espEnemyOnly or not sameTeamESP(player))
-            and perfCounters.espWithinRange(root, myRoot, radiusSquared) then
-            -- Check visibility BEFORE allocating any Box GUI.
-            local top, onTop = camera:WorldToViewportPoint(
-                head.Position + Vector3.new(0, head.Size.Y * 0.5 + 0.25, 0))
-            local bottom, onBottom = camera:WorldToViewportPoint(
-                root.Position - Vector3.new(0, 3, 0))
-            if onTop and onBottom and top.Z > 0 and bottom.Z > 0 then
-                activeCount = activeCount + 1
-                local item = shapeItem(player, char)
-                if item then
-                    active[player] = true
-                    item.inactiveSince = nil
-                    if ensureShapeLines(item, "box", 8) then
-                        drawCornerBox(item, top, bottom, state.espLineThickness, getPlayerColor(player))
-                    else
-                        hideShape(item) -- Incomplete boxes never display partially.
+        local head, root = info and info.head, info and info.root
+        local drawable = false
+        if info and info.inactiveSince == nil and player.Parent == Players
+            and char == player.Character and head and head.Parent == char
+            and root and root.Parent == char then
+            -- Health, team and roster eligibility belong to slow refreshESP().
+            local delta = root.Position - myPosition
+            if delta:Dot(delta) <= radiusSquared then
+                local top, onTop = camera:WorldToViewportPoint(
+                    head.Position + Vector3.new(0, head.Size.Y * 0.5 + 0.25, 0))
+                local bottom, onBottom = camera:WorldToViewportPoint(
+                    root.Position - shapeFootOffset)
+                if onTop and onBottom and top.Z > 0 and bottom.Z > 0 then
+                    drawable = true
+                    shapeDrawCount = shapeDrawCount + 1
+                    local item = shapeItem(player, char)
+                    if item then
+                        active[player] = true
+                        item.lastActivePass = shapeDrawPass
+                        item.inactiveSince = nil
+                        if ensureShapeLines(item, "box", 8) then
+                            drawCornerBox(item, top, bottom,
+                                state.espLineThickness, getPlayerColor(player))
+                        else
+                            hideShape(item) -- Never show incomplete 8-corner boxes.
+                        end
                     end
                 end
             end
         end
-    end
-    local now, cached = os.clock(), 0
-    for player, item in pairs(shapeData) do
-        if not active[player] then
-            hideShape(item)
-            local invalid = player.Parent ~= Players or item.character ~= player.Character
-                or not renderData[player] or not item.container.Parent
-            local expired = item.inactiveSince
-                and now - item.inactiveSince >= (state.performanceGuard
-                    and 6.0 or CONFIG.EspCacheIdleSeconds)
-            if invalid or expired or cached >= CONFIG.EspCacheMaxExtra then
-                pcall(function() item.container:Destroy() end)
-                shapeData[player] = nil
-            else
-                if not item.inactiveSince then item.inactiveSince = now end
-                cached = cached + 1
-            end
+        if not drawable then
+            local stale = shapeData[player]
+            if stale then hideShape(stale) end
         end
     end
-    perfCounters.shapeCount = activeCount
+    if last >= count or shapeDrawCount >= budget then
+        shapeDrawCursor = 1
+        shapeDonePass = shapeDrawPass
+        perfCounters.shapeCount = shapeDrawCount
+    else
+        shapeDrawCursor = last + 1
+    end
 end
+
+-- Cache eviction and stale GUI disposal are never performed in RenderStepped.
+-- A single worker handles a finished sweep in chunks of at most 8 objects.
+task.spawn(function()
+    while alive do
+        task.wait(0.25)
+        if shapeDonePass > shapeMaintenancePass then
+            local donePass = shapeDonePass
+            local now, cached, processed = os.clock(), 0, 0
+            for player, item in pairs(shapeData) do
+                if not alive then return end
+                if shapeData[player] == item and (item.lastActivePass or 0) < donePass then
+                    hideShape(item)
+                    local invalid = player.Parent ~= Players
+                        or item.character ~= player.Character
+                        or not renderData[player] or not item.container.Parent
+                    local expired = item.inactiveSince
+                        and now - item.inactiveSince >= (state.performanceGuard
+                            and 6.0 or CONFIG.EspCacheIdleSeconds)
+                    if invalid or expired or cached >= CONFIG.EspCacheMaxExtra then
+                        pcall(function() item.container:Destroy() end)
+                        if shapeData[player] == item then shapeData[player] = nil end
+                    else
+                        if not item.inactiveSince then item.inactiveSince = now end
+                        cached = cached + 1
+                    end
+                end
+                processed = processed + 1
+                if processed >= 8 then
+                    processed = 0
+                    task.wait()
+                end
+            end
+            shapeMaintenancePass = donePass
+        end
+    end
+end)
 
 syncEspVisuals = function()
     -- State toggles must not force roster sorting/geometry in input callbacks.
