@@ -388,8 +388,8 @@ def main() -> int:
           )), failures)
     check("ESP local respawn retains existing overlays",
           "if not myRoot then" in hub and
-          "if isLive(item.highlight) then item.highlight.Enabled = false end" in hub and
-          "if item.tracer and item.tracer.Parent then item.tracer.Visible = false end" in hub,
+          'if isLive(item.highlight) then setIfDifferent(item.highlight, "Enabled", false) end' in hub and
+          'if item.tracer and item.tracer.Parent then setIfDifferent(item.tracer, "Visible", false) end' in hub,
           failures)
     check("ESP urgent dedup uses latest event timestamp",
           "espUrgentDirtyAt = os.clock()" in hub and
