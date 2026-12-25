@@ -9,7 +9,8 @@ function between(source,start,end){
  return source.slice(a,b);
 }
 const live=between(tracker,"local function suspendEspRender(item)","local function sameTeamESP(player)");
-const rawSelection=between(tracker,"        local activeItem = renderData[player]","\n    end\n    local now, cached");
+const rawSelection=between(tracker,"        local activeItem = renderData[player]",
+    "        if i % CONFIG.EspScanSlicePlayers == 0 then");
 const selection=rawSelection.replace(/^        /gm,"    ");
 const budgetMatch=overlays.match(/local budget = math\.min\(espLimit\(\), CONFIG\.EspShapeQualityLimit\)/);
 assert.ok(budgetMatch,"ESP stable box budget missing");
