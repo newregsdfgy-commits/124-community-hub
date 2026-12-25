@@ -151,17 +151,22 @@ local refreshToggles = {}
 local refreshChoices = {}
 local measuredFps = 60
 local perfCounters = {espCount = 0, shapeCount = 0, aimScanMs = 0}
-perfCounters.guard = {level = 0, low = 0, critical = 0, good = 0, changed = 0, maxDistance = nil}
+perfCounters.guard = {
+    level = 0, low = 0, critical = 0, good = 0, changed = 0,
+    maxDistance = nil, frameStride = 1, frameStable = 0,
+}
 function perfCounters.guard.reset()
     local g = perfCounters.guard
     g.level, g.low, g.critical, g.good = 0, 0, 0, 0
+    g.frameStride, g.frameStable = 1, 0
     g.changed = os.clock()
     g.maxDistance = state.performanceGuard and CONFIG.GuardMaxRenderMetersL0 or nil
 end
 function perfCounters.guard.update(fps, spikes)
     local g = perfCounters.guard
     if not state.performanceGuard then
-        if g.level ~= 0 or g.low ~= 0 or g.critical ~= 0 or g.good ~= 0 then
+        if g.level ~= 0 or g.low ~= 0 or g.critical ~= 0
+            or g.good ~= 0 or g.frameStride ~= 1 then
             g.reset()
         end
         return
@@ -171,6 +176,27 @@ function perfCounters.guard.update(fps, spikes)
     -- step UP. The guard is reversible and never modifies profile settings.
     -- Sustained 50ms+ frametime spikes matter even if average FPS looks fine.
     local stutters = type(spikes) == "number" and spikes or 0
+    -- Frame skip reacts faster than the separate scene-fidelity level.
+    -- Hysteresis prevents 1/2/3-frame oscillation near the thresholds.
+    local neededStride = fps < CONFIG.GuardSkipThreeBelowFps and 3
+        or fps < CONFIG.GuardSkipTwoBelowFps and 2 or 1
+    if neededStride > g.frameStride then
+        g.frameStride, g.frameStable = neededStride, 0
+    elseif neededStride < g.frameStride then
+        local recoverFps = g.frameStride == 3
+            and CONFIG.GuardSkipRecoverFromThreeFps
+            or CONFIG.GuardSkipRecoverFromTwoFps
+        if fps >= recoverFps and stutters == 0 then
+            g.frameStable = g.frameStable + 1
+            if g.frameStable >= CONFIG.GuardSkipRecoverSamples then
+                g.frameStride, g.frameStable = g.frameStride - 1, 0
+            end
+        else
+            g.frameStable = 0
+        end
+    else
+        g.frameStable = 0
+    end
     g.low = (fps < CONFIG.GuardLowFps or stutters >= 3) and g.low + 1 or 0
     g.critical = (fps < CONFIG.GuardCriticalFps or stutters >= 6)
         and g.critical + 1 or 0
@@ -202,7 +228,8 @@ function perfCounters.guard.description()
     local g = perfCounters.guard
     return state.performanceGuard
         and ("Guard ON | L" .. g.level .. " | ESP ≤"
-            .. tostring(g.maxDistance or CONFIG.GuardMaxRenderMetersL0) .. "m | FX "
+            .. tostring(g.maxDistance or CONFIG.GuardMaxRenderMetersL0)
+            .. "m | skip x" .. tostring(g.frameStride or 1) .. " | FX "
             .. (state.guardWorldFx and "ON" or "OFF"))
         or "Guard OFF | original visual settings"
 end
@@ -516,7 +543,8 @@ function perfCounters.cpu.summary()
 end
 -- Покадровый рендер ESP (после Camera/AIM/Recoil); НЕ сканируем игроков каждый кадр.
 perfCounters.espVisual = {bound = false, bindingName = "Army124CommunityESP_" .. tostring(LocalPlayer.UserId),
-    errorAt = 0, scanErrorAt = 0, active = {}, projected = {}, ordered = {}, candidatePool = {},
+    errorAt = 0, scanErrorAt = 0, active = {}, projected = {}, ordered = {},
+    nextOrdered = {}, rosterGeneration = 0, candidatePool = {},
     eligible = 0, missing = 0, omitted = 0, lastScanAt = 0,
     localReady = false, renderFailures = 0, watcherFailures = 0,
     urgentEvents = 0, urgentScans = 0, urgentSkipped = 0, motionCamera = nil,
