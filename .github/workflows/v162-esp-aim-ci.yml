@@ -12,6 +12,7 @@ on:
       - 'Visuals.lua'
       - 'Start.lua'
       - 'Start_Performance.lua'
+      - 'Start_RenderBatch.lua'
       - 'tools/**'
       - 'tests/**'
       - '.github/workflows/v162-esp-aim-ci.yml'
@@ -47,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           cmp Hub.lua Visuals.lua
-          for source in Hub.lua Visuals.lua Start.lua Start_Performance.lua; do
+          for source in Hub.lua Visuals.lua Start.lua Start_Performance.lua Start_RenderBatch.lua; do
             ./luau-build/luau-compile --only-parse "$source" > /dev/null
             ./luau-build/luau-compile -O2 -g0 --binary "$source" > "/tmp/${source}.luauc"
             test -s "/tmp/${source}.luauc"
