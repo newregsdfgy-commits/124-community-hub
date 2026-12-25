@@ -1,4 +1,16 @@
--- Линии сверху экрана к игрокам. Движение на КАЖДОМ кадре, поиск игроков реже.
+-- Round-robin visual work. The slow ESP tracker owns roster/range validation.
+local function espVisualBatch(count)
+    if state.performanceGuard then
+        local level = perfCounters.guard.level
+        return math.min(count, level >= 2 and CONFIG.GuardVisualBatchL2
+            or level == 1 and CONFIG.GuardVisualBatchL1
+            or CONFIG.GuardVisualBatchL0)
+    end
+    return count >= CONFIG.EspVisualCrowdThreshold
+        and math.min(count, CONFIG.EspVisualBatchWhenCrowded) or count
+end
+local tracerCursor = 1
+-- Линии над игроками обновляются по кругу, без прохода всех 30+ за кадр.
 clearTracers = function()
     for _, data in pairs(renderData) do
         if data.tracer then
@@ -20,7 +32,7 @@ local function refreshTracers()
     if not camera or not tracerGui or not tracerGui.Parent then
         -- Не оставляем старые линии на экране при смене/потере CurrentCamera.
         for _, item in pairs(renderData) do
-            if item.tracer then item.tracer.Visible = false end
+            if item.tracer then setIfDifferent(item.tracer, "Visible", false) end
         end
         return
     end
@@ -32,22 +44,28 @@ local function refreshTracers()
     if not myRoot then
         -- Во время локального респавна прячем линии, а не создаём их заново.
         for _, item in pairs(renderData) do
-            if item.tracer and item.tracer.Parent then item.tracer.Visible = false end
+            if item.tracer and item.tracer.Parent then setIfDifferent(item.tracer, "Visible", false) end
         end
         return
     end
     local radiusStuds = math.min(perfCounters.guard.effectiveDistance(),
         state.espTracerMaxMeters) / CONFIG.StudMeters
     local radiusSquared = radiusStuds * radiusStuds
-    for player, data in pairs(renderData) do
+    local ordered = perfCounters.espVisual.ordered
+    local count = #ordered
+    if tracerCursor > count then tracerCursor = 1 end
+    local last = math.min(count, tracerCursor + espVisualBatch(count) - 1)
+    for i = tracerCursor, last do
+        local player = ordered[i]
+        local data = renderData[player]
+        if data then
         local ch = data.character
-        local head, root, hum = data.head, data.root, data.humanoid
+        local head, root = data.head, data.root
         local visible = false
         local screenPosition
         if data.inactiveSince == nil and player.Parent == Players and ch == player.Character
-            and (not hum or (hum.Parent == ch and hum.Health > 0))
             and head and head.Parent == ch and root and root.Parent == ch
-            and (not state.espEnemyOnly or not sameTeamESP(player))
+            -- Health/team eligibility is checked by the slower ESP roster scan.
             and perfCounters.espWithinRange(root, myRoot, radiusSquared) then
             local point, onScreen = camera:WorldToViewportPoint(head.Position + Vector3.new(0, 1.8, 0))
             visible = onScreen and point.Z > 0
@@ -65,16 +83,29 @@ local function refreshTracers()
             local length = math.sqrt(dx * dx + dy * dy)
             setIfDifferent(data.tracer, "Visible", length > 2)
             if length > 2 then
-                setIfDifferent(data.tracer, "Size", UDim2.fromOffset(length, 1))
-                setIfDifferent(data.tracer, "Position",
-                    UDim2.fromOffset(sourceX + dx * 0.5, sourceY + dy * 0.5))
-                setIfDifferent(data.tracer, "Rotation", math.deg(math.atan2(dy, dx)))
+                local midpointX, midpointY = sourceX + dx * 0.5, sourceY + dy * 0.5
+                local changed = data.tracerGeometryInstance ~= data.tracer
+                    or data.lastTracerX == nil
+                    or math.abs(midpointX - data.lastTracerX) >= CONFIG.EspPositionEpsilonPixels
+                    or math.abs(midpointY - data.lastTracerY) >= CONFIG.EspPositionEpsilonPixels
+                    or math.abs(length - data.lastTracerLength) >= CONFIG.EspPositionEpsilonPixels
+                if changed then
+                    setIfDifferent(data.tracer, "Size", UDim2.fromOffset(length, 1))
+                    setIfDifferent(data.tracer, "Position",
+                        UDim2.fromOffset(midpointX, midpointY))
+                    setIfDifferent(data.tracer, "Rotation", math.deg(math.atan2(dy, dx)))
+                    data.tracerGeometryInstance = data.tracer
+                    data.lastTracerX, data.lastTracerY, data.lastTracerLength =
+                        midpointX, midpointY, length
+                end
                 setIfDifferent(data.tracer, "BackgroundColor3", getPlayerColor(player))
             end
         elseif data.tracer then
-            data.tracer.Visible = false
+            setIfDifferent(data.tracer, "Visible", false)
         end
+        end -- cached data still exists
     end
+    tracerCursor = last >= count and 1 or last + 1
 end
 
 -- Tactical HUD 2D Box: eight lightweight corner segments per visible player.
