@@ -15,7 +15,7 @@ const partLoop=between(movement,
   "        end\n    elseif movement.noclipCharacter then",stepFrom);
 const rate=between(render,
   '        if tier ~= "ECO" and not state.performanceGuard',
-  "        espVisualElapsed = ");
+  "        local period = 1 / hz");
 const code=String.raw`
 do
     local movement={collisionOriginals=setmetatable({}, {__mode="k"})}
