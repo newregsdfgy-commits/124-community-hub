@@ -17,7 +17,10 @@ local state = {performanceGuard = true, espMaxTargets = 64}
 local CONFIG = {GuardLowFps=39, GuardCriticalFps=29,
  GuardRecoveryFps=55, GuardLowSamples=3, GuardRecoverSamples=8,
  GuardMinStepSeconds=12, GuardEscalateSeconds=3,
- GuardEspMaxL1=6, GuardEspMaxL2=4, EspMaxPlayers=64}
+ GuardEspMaxL1=6, GuardEspMaxL2=4, EspMaxPlayers=64,
+ GuardSkipTwoBelowFps=60, GuardSkipThreeBelowFps=38,
+ GuardSkipRecoverFromThreeFps=49, GuardSkipRecoverFromTwoFps=67,
+ GuardSkipRecoverSamples=4}
 local perfCounters = {}
 ${guard}
 ${limit}
