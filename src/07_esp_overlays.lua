@@ -52,6 +52,7 @@ local function refreshTracers()
     local radiusStuds = math.min(perfCounters.guard.effectiveDistance(),
         state.espTracerMaxMeters) / CONFIG.StudMeters
     local radiusSquared = radiusStuds * radiusStuds
+    local myPosition = myRoot.Position
     local ordered = perfCounters.espVisual.ordered
     local count = #ordered
     if tracerCursor > count then tracerCursor = 1 end
@@ -65,12 +66,16 @@ local function refreshTracers()
         local visible = false
         local screenPosition
         if data.inactiveSince == nil and player.Parent == Players and ch == player.Character
-            and head and head.Parent == ch and root and root.Parent == ch
-            -- Health/team eligibility is checked by the slower ESP roster scan.
-            and perfCounters.espWithinRange(root, myRoot, radiusSquared) then
-            local point, onScreen = camera:WorldToViewportPoint(head.Position + Vector3.new(0, 1.8, 0))
-            visible = onScreen and point.Z > 0
-            screenPosition = point
+            and head and head.Parent == ch and root and root.Parent == ch then
+            -- Read each engine Position only once for this sampled player.
+            local rootPosition = root.Position
+            local delta = rootPosition - myPosition
+            if delta:Dot(delta) <= radiusSquared then
+                local point, onScreen = camera:WorldToViewportPoint(
+                    head.Position + Vector3.new(0, 1.8, 0))
+                visible = onScreen and point.Z > 0
+                screenPosition = point
+            end
         end
         if visible then
             if not data.tracer or not data.tracer.Parent then
@@ -261,12 +266,13 @@ local function refreshShapes()
             and char == player.Character and head and head.Parent == char
             and root and root.Parent == char then
             -- Health, team and roster eligibility belong to slow refreshESP().
-            local delta = root.Position - myPosition
+            local rootPosition = root.Position
+            local delta = rootPosition - myPosition
             if delta:Dot(delta) <= radiusSquared then
                 local top, onTop = camera:WorldToViewportPoint(
                     head.Position + Vector3.new(0, head.Size.Y * 0.5 + 0.25, 0))
                 local bottom, onBottom = camera:WorldToViewportPoint(
-                    root.Position - shapeFootOffset)
+                    rootPosition - shapeFootOffset)
                 if onTop and onBottom and top.Z > 0 and bottom.Z > 0 then
                     drawable = true
                     shapeDrawCount = shapeDrawCount + 1
