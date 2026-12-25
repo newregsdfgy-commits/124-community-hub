@@ -130,10 +130,24 @@ perfCounters.espVisual.frame = function(dt)
         perfCounters.espVisual.motionFrame = nil
         return
     end
+    -- Accumulate elapsed time every frame; skip engine camera/UI work when
+    -- Guard is active and recent FPS requires 2x/3x frame skipping.
+    if type(dt) == "number" and dt > 0 then
+        espVisualElapsed = espVisualElapsed + math.min(dt, 0.12)
+    end
+    local visual = perfCounters.espVisual
+    if state.performanceGuard then
+        visual.frameCounter = ((visual.frameCounter or 0) + 1) % 12
+        if visual.frameCounter % (perfCounters.guard.frameStride or 1) ~= 0 then
+            return
+        end
+    else
+        visual.frameCounter = 0
+    end
     -- Считываем камеру после её штатного обновления, AIM и Recoil.
     local motion = perfCounters.espVisual
     local camera = Workspace.CurrentCamera
-    if camera then
+    if camera and not state.performanceGuard then
         local current = camera.CFrame
         local old = motion.motionFrame
         if old and motion.motionCamera == camera
@@ -185,7 +199,6 @@ perfCounters.espVisual.frame = function(dt)
                 or state.espRangeMeters < CONFIG.EspLongRangeMeters) then
             hz = math.max(hz, CONFIG.EspCameraMotionVisualHz)
         end
-        espVisualElapsed = espVisualElapsed + math.min(dt, 0.12)
         local period = 1 / hz
         if espVisualElapsed < period then return end
         -- Не теряем дробную часть времени; не догоняем пропущенные кадры.
