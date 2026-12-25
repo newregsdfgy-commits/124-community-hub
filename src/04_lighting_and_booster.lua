@@ -1316,7 +1316,8 @@ local function aimFrame(dt)
         aimNextScan = 0
         return
     end
-    local origin = camera.CFrame.Position
+    local cameraFrame = camera.CFrame
+    local origin = cameraFrame.Position
     local predicted = predictedPoint(part)
     local look = predicted - origin
     local lengthSquared = look:Dot(look)
@@ -1335,7 +1336,7 @@ local function aimFrame(dt)
     else
         -- Frame-rate independent smoothing with a bounded angular step.
         -- Avoid a sudden jump on a late frame without altering Smooth=0.
-        local cx, cy, cz = camera.CFrame:ToOrientation()
+        local cx, cy, cz = cameraFrame:ToOrientation()
         local gx, gy = goal:ToOrientation()
         local speed = CONFIG.AimSmoothnessBaseline / state.aimSmoothness
         local dtSafe = type(dt) == "number" and dt == dt
