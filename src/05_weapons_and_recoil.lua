@@ -582,7 +582,8 @@ local function recoilFrame(dt)
         controller.lastRecoilStatus = "нет камеры"
         return
     end
-    local currentPitch = camera.CFrame:ToOrientation()
+    local cameraFrame = camera.CFrame
+    local currentPitch = cameraFrame:ToOrientation()
     local previousPitch = recoilLastPitch
     local sameCamera = recoilLastCamera == camera
     recoilLastCamera = camera
@@ -643,8 +644,9 @@ local function recoilFrame(dt)
     if correction <= 0 then return end
     -- Limit time-based angular correction so high refresh rates don't
     -- amplify single-frame noise; preserve camera yaw and position.
-    camera.CFrame = camera.CFrame * CFrame.Angles(-correction, 0, 0)
-    recoilLastPitch = camera.CFrame:ToOrientation()
+    local correctedCamera = cameraFrame * CFrame.Angles(-correction, 0, 0)
+    camera.CFrame = correctedCamera
+    recoilLastPitch = correctedCamera:ToOrientation()
     recoilLastCorrection = math.deg(correction)
     controller.correctionFrames = controller.correctionFrames + 1
     controller.lastRecoilStatus = "локальная коррекция камеры"
