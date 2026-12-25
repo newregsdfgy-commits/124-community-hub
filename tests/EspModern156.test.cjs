@@ -36,7 +36,7 @@ test("corner-box replaces four full edges with eight re-used partial segments",(
   assert.match(overlays,/local function drawCornerBox\(item, top, bottom, thickness, color\)/);
   assert.match(overlays,/ensureShapeLines\(item, "box", 8\)/);
   assert.equal((overlays.match(/setLineXY\(item\.box\[\d+\]/g)||[]).length,8);
-  assert.match(overlays,/drawCornerBox\(item, top, bottom, state\.espLineThickness, getPlayerColor\(player\)\)/);
+  assert.match(overlays,/drawCornerBox\(item, top, bottom,\s+state\.espLineThickness, getPlayerColor\(player\)\)/);
   assert.match(cfg,/ShapeNewLinesPerDraw = 12/);
   assert.match(overlays,/local budget = math\.min\(espLimit\(\), CONFIG\.EspShapeQualityLimit\)/);
   assert.doesNotMatch(overlays,/local budget = tier == "ECO"/);
@@ -58,6 +58,8 @@ test("new surfaces remain low-cost and no new per-player frame connections",()=>
   assert.match(cfg,/EspFillTransparency = 0\.97/);
   assert.match(cfg,/EspLabelWidth = 116/);
   assert.doesNotMatch(tracker,/RenderStepped:Connect|Heartbeat:Connect|task\.spawn/);
-  assert.doesNotMatch(overlays,/RenderStepped:Connect|Heartbeat:Connect|task\.spawn/);
+  assert.doesNotMatch(overlays,/RenderStepped:Connect|Heartbeat:Connect|BindToRenderStep/);
+  assert.equal((overlays.match(/task\.spawn\(function\(\)/g)||[]).length,1,
+    "only one off-render maintenance worker is allowed");
   assert.match(overlays,/while #lines < count and shapeNewLinesLeft > 0 do/);
 });
