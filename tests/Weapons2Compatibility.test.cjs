@@ -64,7 +64,8 @@ test("recoil respects camera owner and only corrects during fire", () => {
     assert.match(recoil, /if aimPro\.wroteCamera then/);
     assert.match(recoil, /if not firing then/);
     assert.match(recoil, /if dt <= 0 or dt > CONFIG\.RecoilMaxFrameSeconds then/);
-    assert.match(recoil, /camera\.CFrame = camera\.CFrame \* CFrame\.Angles/);
+    assert.match(recoil, /local correctedCamera = cameraFrame \* CFrame\.Angles/);
+    assert.match(recoil, /camera\.CFrame = correctedCamera/);
     assert.match(recoil, /controller\.correctionFrames = controller\.correctionFrames \+ 1/);
 });
 test("UI diagnosis says found parameters not validated hit trajectory", () => {
