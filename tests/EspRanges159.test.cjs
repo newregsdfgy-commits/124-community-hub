@@ -41,7 +41,9 @@ test("Name, HP bar and distance labels independently obey user ranges",()=>{
 test("Boxes and tracers have separate radii capped by master ESP",()=>{
  assert.match(overlays,/local radiusStuds = math\.min\(perfCounters\.guard\.effectiveDistance\(\),\s+state\.espTracerMaxMeters\) \/ CONFIG\.StudMeters/);
  assert.match(overlays,/local radiusStuds = math\.min\(perfCounters\.guard\.effectiveDistance\(\),\s+state\.espBoxMaxMeters\) \/ CONFIG\.StudMeters/);
- assert.match(overlays,/perfCounters\.espWithinRange\(root, myRoot, radiusSquared\)/);
+ assert.match(overlays,/local rootPosition = root\.Position/);
+ assert.match(overlays,/local delta = rootPosition - myPosition/);
+ assert.match(overlays,/if delta:Dot\(delta\) <= radiusSquared then/);
  assert.match(overlays,/ensureShapeLines\(item, "box", 8\)/);
 });
 test("Existing compact HUD, ESP state, colors and other systems preserved",()=>{
