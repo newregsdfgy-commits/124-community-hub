@@ -125,15 +125,35 @@ local function clearShapes()
     end
     perfCounters.shapeCount = 0
 end
--- Scalar screen-space geometry: no intermediate Vector2.new per segment.
+-- Weak-key projected geometry cache: avoid UDim2 allocation and UI writes
+-- when the target moved less than a visible subpixel threshold.
+local lineGeometryCache = setmetatable({}, {__mode = "k"})
 local function setLineXY(line, ax, ay, bx, by, thick, color)
     local dx, dy = bx - ax, by - ay
     local length = math.sqrt(dx * dx + dy * dy)
-    if length < 0.5 then line.Visible = false; return end
+    if length < 0.5 then
+        setIfDifferent(line, "Visible", false)
+        return
+    end
     setIfDifferent(line, "Visible", true)
-    setIfDifferent(line, "Size", UDim2.fromOffset(length, thick))
-    setIfDifferent(line, "Position", UDim2.fromOffset((ax + bx) * 0.5, (ay + by) * 0.5))
-    setIfDifferent(line, "Rotation", math.deg(math.atan2(dy, dx)))
+    local centerX, centerY = (ax + bx) * 0.5, (ay + by) * 0.5
+    local cache = lineGeometryCache[line]
+    local changed = not cache
+        or math.abs(centerX - cache.x) >= CONFIG.EspPositionEpsilonPixels
+        or math.abs(centerY - cache.y) >= CONFIG.EspPositionEpsilonPixels
+        or math.abs(length - cache.length) >= CONFIG.EspPositionEpsilonPixels
+        or cache.thickness ~= thick
+    if changed then
+        setIfDifferent(line, "Size", UDim2.fromOffset(length, thick))
+        setIfDifferent(line, "Position", UDim2.fromOffset(centerX, centerY))
+        setIfDifferent(line, "Rotation", math.deg(math.atan2(dy, dx)))
+        if not cache then
+            cache = {}
+            lineGeometryCache[line] = cache
+        end
+        cache.x, cache.y, cache.length, cache.thickness =
+            centerX, centerY, length, thick
+    end
     setIfDifferent(line, "BackgroundColor3", color)
 end
 local function shapeItem(player, character)
