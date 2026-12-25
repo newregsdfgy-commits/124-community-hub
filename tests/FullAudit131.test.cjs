@@ -29,9 +29,9 @@ test("local respawn hides instead of destroying all ESP overlays", () => {
   const end = esp.indexOf("-- Рисуем ближайших", position);
   const block = esp.slice(position, end);
   assert.ok(position > 0 && end > position);
-  assert.match(block, /item\.highlight\.Enabled = false/);
-  assert.match(block, /item\.billboard\.Enabled = false/);
-  assert.match(block, /item\.tracer\.Visible = false/);
+  assert.match(block, /setIfDifferent\(item\.highlight, "Enabled", false\)/);
+  assert.match(block, /setIfDifferent\(item\.billboard, "Enabled", false\)/);
+  assert.match(block, /setIfDifferent\(item\.tracer, "Visible", false\)/);
   assert.doesNotMatch(block, /deleteRender\(player\)/);
 });
 
@@ -40,7 +40,7 @@ test("local root loss hides tracers without destroying their instances", () => {
   const end = overlay.indexOf("local radiusStuds", begin);
   const block = overlay.slice(begin, end);
   assert.ok(begin > 0 && end > begin);
-  assert.match(block, /item\.tracer\.Visible = false/);
+  assert.match(block, /setIfDifferent\(item\.tracer, "Visible", false\)/);
   assert.doesNotMatch(block, /clearTracers\(\)/);
 });
 
