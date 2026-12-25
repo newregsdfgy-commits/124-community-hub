@@ -209,8 +209,30 @@ local function createRender(player, character, head)
     return item
 end
 
+-- Weak-key cache for our own GUI Instances; no property getter on every draw.
+local espPropertyCache = setmetatable({}, {__mode = "k"})
 local function setIfDifferent(instance, property, value)
-    if instance[property] ~= value then instance[property] = value end
+    local cached = espPropertyCache[instance]
+    if not cached then
+        cached = {}
+        espPropertyCache[instance] = cached
+    end
+    local previous = cached[property]
+    if previous == nil then previous = instance[property] end
+    if previous == value then
+        cached[property] = value
+        return false
+    end
+    if property == "Position" and typeof(previous) == "UDim2"
+        and typeof(value) == "UDim2"
+        and previous.X.Scale == value.X.Scale and previous.Y.Scale == value.Y.Scale
+        and math.abs(previous.X.Offset - value.X.Offset) < CONFIG.EspPositionEpsilonPixels
+        and math.abs(previous.Y.Offset - value.Y.Offset) < CONFIG.EspPositionEpsilonPixels then
+        return false -- Accumulate subpixel movement against last written value.
+    end
+    instance[property] = value
+    cached[property] = value
+    return true
 end
 
 -- ESP 2.1: same-character streaming/API interruptions hide existing visuals,
@@ -373,7 +395,18 @@ end
 
 local espCandidateScratch = {}
 local espKeepScratch = {}
+local function espCandidateBefore(a, b)
+    if a.distanceSquared ~= b.distanceSquared then
+        return a.distanceSquared < b.distanceSquared
+    end
+    return a.player.UserId < b.player.UserId
+end
+local espScanBusy = false
 local function refreshESP()
+    if espScanBusy then return end
+    espScanBusy = true
+    -- pcall is yield-safe in Roblox Luau, and always releases the scan lock.
+    local ok, err = pcall(function()
     -- Record attempts even while the local character is streaming in: without
     -- this event-triggered scans were permitted every 60ms indefinitely.
     perfCounters.espVisual.lastScanAt = os.clock()
@@ -398,9 +431,9 @@ local function refreshESP()
         -- Root следующий событийный scan снова использует валидные объекты.
         for _, item in pairs(renderData) do
             if item.inactiveSince == nil then item.inactiveSince = os.clock() end
-            if isLive(item.highlight) then item.highlight.Enabled = false end
-            if isLive(item.billboard) then item.billboard.Enabled = false end
-            if item.tracer and item.tracer.Parent then item.tracer.Visible = false end
+            if isLive(item.highlight) then setIfDifferent(item.highlight, "Enabled", false) end
+            if isLive(item.billboard) then setIfDifferent(item.billboard, "Enabled", false) end
+            if item.tracer and item.tracer.Parent then setIfDifferent(item.tracer, "Visible", false) end
         end
         table.clear(perfCounters.espVisual.ordered)
         perfCounters.espCount = 0
@@ -418,12 +451,14 @@ local function refreshESP()
     local maxDistanceSquared = maxStuds * maxStuds
     table.clear(candidates)
     local missingParts = 0
+    local scanSliceCount, scanSliceStart = 0, os.clock()
+    local myRootPosition = myRoot.Position
     for _, player in ipairs(perfCounters.roster) do
         if player ~= LocalPlayer and (not state.espEnemyOnly or not sameTeamESP(player)) then
             local ch = player.Character
             local _, root, hum = espParts(ch)
             if root and (not hum or hum.Health > 0) then
-                local offset = root.Position - myRoot.Position
+                local offset = root.Position - myRootPosition
                 local dist2 = offset:Dot(offset)
                 if dist2 <= maxDistanceSquared then
                     local index = #candidates + 1
@@ -436,23 +471,25 @@ local function refreshESP()
                     candidates[index] = entry
                 end
             elseif not ch or not root then
-                -- We cannot invent positions for characters not replicated yet.
                 missingParts = missingParts + 1
             end
+        end
+        scanSliceCount = scanSliceCount + 1
+        if scanSliceCount >= CONFIG.EspScanSlicePlayers
+            or os.clock() - scanSliceStart >= CONFIG.EspScanSliceMs then
+            scanSliceCount, scanSliceStart = 0, os.clock()
+            task.wait() -- Cooperative scan, not 30+ rigs in one frame.
+            if not alive or not state.esp then return end
         end
     end
     -- Discard stale Player references after population shrinks; reuse records.
     for i = #candidates + 1, #pool do
         pool[i].player = nil
     end
-    table.sort(candidates, function(a, b)
-        if a.distanceSquared ~= b.distanceSquared then
-            return a.distanceSquared < b.distanceSquared
-        end
-        return a.player.UserId < b.player.UserId -- Stable tie breaker.
-    end)
+    table.sort(candidates, espCandidateBefore)
     local keep = espKeepScratch
-    local ordered = perfCounters.espVisual.ordered
+    -- Render callback continues reading the previous complete list.
+    local ordered = perfCounters.espVisual.nextOrdered
     table.clear(keep)
     table.clear(ordered)
     local limit = math.min(#candidates, espLimit())
@@ -498,6 +535,10 @@ local function refreshESP()
         else
             perfCounters.espVisual.deferredCreates = perfCounters.espVisual.deferredCreates + 1
         end
+        if i % CONFIG.EspScanSlicePlayers == 0 then
+            task.wait()
+            if not alive or not state.esp then return end
+        end
     end
     local now, cached = os.clock(), 0
     for player, item in pairs(renderData) do
@@ -517,9 +558,21 @@ local function refreshESP()
             end
         end
     end
+    -- Atomic publish after all slices, no partially filled render roster.
+    perfCounters.espVisual.nextOrdered = perfCounters.espVisual.ordered
+    perfCounters.espVisual.ordered = ordered
+    perfCounters.espVisual.rosterGeneration = perfCounters.espVisual.rosterGeneration + 1
     perfCounters.espCount = #ordered
+    end)
+    espScanBusy = false
+    if not state.esp then
+        for player in pairs(renderData) do deleteRender(player) end
+        table.clear(perfCounters.espVisual.ordered)
+        table.clear(perfCounters.espVisual.nextOrdered)
+        perfCounters.espCount = 0
+    end
+    if not ok then error(err, 2) end
 end
-
 -- Event-assisted ESP refresh. The periodic roster scan remains a fallback,
 -- while CharacterAdded and late-arriving body parts trigger a batched update.
 local espWatchers = {}
