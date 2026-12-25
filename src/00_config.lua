@@ -131,6 +131,15 @@ local CONFIG = {
     GuardMaxRenderMetersL0 = 250, GuardMaxRenderMetersL1 = 170,
     GuardMaxRenderMetersL2 = 110,
     GuardFxBatch = 16, GuardFxSliceSeconds = 0.0007,
+    -- Adaptive frame skip is opt-in with Performance Guard only.
+    GuardSkipTwoBelowFps = 60, GuardSkipThreeBelowFps = 38,
+    GuardSkipRecoverFromThreeFps = 49, GuardSkipRecoverFromTwoFps = 67,
+    GuardSkipRecoverSamples = 4,
+    -- Round-robin UI windows and cooperative (non-render) ESP scan slices.
+    GuardVisualBatchL0 = 12, GuardVisualBatchL1 = 8, GuardVisualBatchL2 = 5,
+    EspVisualBatchWhenCrowded = 16, EspVisualCrowdThreshold = 24,
+    EspScanSlicePlayers = 8, EspScanSliceMs = 0.0008,
+    EspPositionEpsilonPixels = 0.75,
     FrameTimeWindow = 240, -- Скользящее окно; 1% low — по худшим кадрам.
     FrameTimeSpikeMs = 50,
     EspCacheIdleSeconds = 2.0, -- Переиспользование без долгих невидимых устаревших объектов.
