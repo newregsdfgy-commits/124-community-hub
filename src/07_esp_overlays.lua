@@ -1,3 +1,4 @@
+-- Линии сверху экрана к игрокам. Движение на КАЖДОМ кадре, поиск игроков реже.
 -- Round-robin visual work. The slow ESP tracker owns roster/range validation.
 local function espVisualBatch(count)
     if state.performanceGuard then
