@@ -131,6 +131,15 @@ local CONFIG = {
     GuardMaxRenderMetersL0 = 250, GuardMaxRenderMetersL1 = 170,
     GuardMaxRenderMetersL2 = 110,
     GuardFxBatch = 16, GuardFxSliceSeconds = 0.0007,
+    -- Adaptive frame skip is opt-in with Performance Guard only.
+    GuardSkipTwoBelowFps = 60, GuardSkipThreeBelowFps = 38,
+    GuardSkipRecoverFromThreeFps = 49, GuardSkipRecoverFromTwoFps = 67,
+    GuardSkipRecoverSamples = 4,
+    -- Round-robin UI windows and cooperative (non-render) ESP scan slices.
+    GuardVisualBatchL0 = 12, GuardVisualBatchL1 = 8, GuardVisualBatchL2 = 5,
+    EspVisualBatchWhenCrowded = 16, EspVisualCrowdThreshold = 24,
+    EspScanSlicePlayers = 8, EspScanSliceMs = 0.0008,
+    EspPositionEpsilonPixels = 0.75,
     FrameTimeWindow = 240, -- Скользящее окно; 1% low — по худшим кадрам.
     FrameTimeSpikeMs = 50,
     EspCacheIdleSeconds = 2.0, -- Переиспользование без долгих невидимых устаревших объектов.
@@ -704,17 +713,22 @@ local refreshToggles = {}
 local refreshChoices = {}
 local measuredFps = 60
 local perfCounters = {espCount = 0, shapeCount = 0, aimScanMs = 0}
-perfCounters.guard = {level = 0, low = 0, critical = 0, good = 0, changed = 0, maxDistance = nil}
+perfCounters.guard = {
+    level = 0, low = 0, critical = 0, good = 0, changed = 0,
+    maxDistance = nil, frameStride = 1, frameStable = 0,
+}
 function perfCounters.guard.reset()
     local g = perfCounters.guard
     g.level, g.low, g.critical, g.good = 0, 0, 0, 0
+    g.frameStride, g.frameStable = 1, 0
     g.changed = os.clock()
     g.maxDistance = state.performanceGuard and CONFIG.GuardMaxRenderMetersL0 or nil
 end
 function perfCounters.guard.update(fps, spikes)
     local g = perfCounters.guard
     if not state.performanceGuard then
-        if g.level ~= 0 or g.low ~= 0 or g.critical ~= 0 or g.good ~= 0 then
+        if g.level ~= 0 or g.low ~= 0 or g.critical ~= 0
+            or g.good ~= 0 or g.frameStride ~= 1 then
             g.reset()
         end
         return
@@ -724,6 +738,27 @@ function perfCounters.guard.update(fps, spikes)
     -- step UP. The guard is reversible and never modifies profile settings.
     -- Sustained 50ms+ frametime spikes matter even if average FPS looks fine.
     local stutters = type(spikes) == "number" and spikes or 0
+    -- Frame skip reacts faster than the separate scene-fidelity level.
+    -- Hysteresis prevents 1/2/3-frame oscillation near the thresholds.
+    local neededStride = fps < CONFIG.GuardSkipThreeBelowFps and 3
+        or fps < CONFIG.GuardSkipTwoBelowFps and 2 or 1
+    if neededStride > g.frameStride then
+        g.frameStride, g.frameStable = neededStride, 0
+    elseif neededStride < g.frameStride then
+        local recoverFps = g.frameStride == 3
+            and CONFIG.GuardSkipRecoverFromThreeFps
+            or CONFIG.GuardSkipRecoverFromTwoFps
+        if fps >= recoverFps and stutters == 0 then
+            g.frameStable = g.frameStable + 1
+            if g.frameStable >= CONFIG.GuardSkipRecoverSamples then
+                g.frameStride, g.frameStable = g.frameStride - 1, 0
+            end
+        else
+            g.frameStable = 0
+        end
+    else
+        g.frameStable = 0
+    end
     g.low = (fps < CONFIG.GuardLowFps or stutters >= 3) and g.low + 1 or 0
     g.critical = (fps < CONFIG.GuardCriticalFps or stutters >= 6)
         and g.critical + 1 or 0
@@ -755,7 +790,8 @@ function perfCounters.guard.description()
     local g = perfCounters.guard
     return state.performanceGuard
         and ("Guard ON | L" .. g.level .. " | ESP ≤"
-            .. tostring(g.maxDistance or CONFIG.GuardMaxRenderMetersL0) .. "m | FX "
+            .. tostring(g.maxDistance or CONFIG.GuardMaxRenderMetersL0)
+            .. "m | skip x" .. tostring(g.frameStride or 1) .. " | FX "
             .. (state.guardWorldFx and "ON" or "OFF"))
         or "Guard OFF | original visual settings"
 end
@@ -1069,7 +1105,8 @@ function perfCounters.cpu.summary()
 end
 -- Покадровый рендер ESP (после Camera/AIM/Recoil); НЕ сканируем игроков каждый кадр.
 perfCounters.espVisual = {bound = false, bindingName = "Army124CommunityESP_" .. tostring(LocalPlayer.UserId),
-    errorAt = 0, scanErrorAt = 0, active = {}, projected = {}, ordered = {}, candidatePool = {},
+    errorAt = 0, scanErrorAt = 0, active = {}, projected = {}, ordered = {},
+    nextOrdered = {}, rosterGeneration = 0, candidatePool = {},
     eligible = 0, missing = 0, omitted = 0, lastScanAt = 0,
     localReady = false, renderFailures = 0, watcherFailures = 0,
     urgentEvents = 0, urgentScans = 0, urgentSkipped = 0, motionCamera = nil,
@@ -1561,8 +1598,30 @@ local function createRender(player, character, head)
     return item
 end
 
+-- Weak-key cache for our own GUI Instances; no property getter on every draw.
+local espPropertyCache = setmetatable({}, {__mode = "k"})
 local function setIfDifferent(instance, property, value)
-    if instance[property] ~= value then instance[property] = value end
+    local cached = espPropertyCache[instance]
+    if not cached then
+        cached = {}
+        espPropertyCache[instance] = cached
+    end
+    local previous = cached[property]
+    if previous == nil then previous = instance[property] end
+    if previous == value then
+        cached[property] = value
+        return false
+    end
+    if property == "Position" and typeof(previous) == "UDim2"
+        and typeof(value) == "UDim2"
+        and previous.X.Scale == value.X.Scale and previous.Y.Scale == value.Y.Scale
+        and math.abs(previous.X.Offset - value.X.Offset) < CONFIG.EspPositionEpsilonPixels
+        and math.abs(previous.Y.Offset - value.Y.Offset) < CONFIG.EspPositionEpsilonPixels then
+        return false -- Accumulate subpixel movement against last written value.
+    end
+    instance[property] = value
+    cached[property] = value
+    return true
 end
 
 -- ESP 2.1: same-character streaming/API interruptions hide existing visuals,
@@ -1725,7 +1784,18 @@ end
 
 local espCandidateScratch = {}
 local espKeepScratch = {}
+local function espCandidateBefore(a, b)
+    if a.distanceSquared ~= b.distanceSquared then
+        return a.distanceSquared < b.distanceSquared
+    end
+    return a.player.UserId < b.player.UserId
+end
+local espScanBusy = false
 local function refreshESP()
+    if espScanBusy then return end
+    espScanBusy = true
+    -- pcall is yield-safe in Roblox Luau, and always releases the scan lock.
+    local ok, err = pcall(function()
     -- Record attempts even while the local character is streaming in: without
     -- this event-triggered scans were permitted every 60ms indefinitely.
     perfCounters.espVisual.lastScanAt = os.clock()
@@ -1750,9 +1820,9 @@ local function refreshESP()
         -- Root следующий событийный scan снова использует валидные объекты.
         for _, item in pairs(renderData) do
             if item.inactiveSince == nil then item.inactiveSince = os.clock() end
-            if isLive(item.highlight) then item.highlight.Enabled = false end
-            if isLive(item.billboard) then item.billboard.Enabled = false end
-            if item.tracer and item.tracer.Parent then item.tracer.Visible = false end
+            if isLive(item.highlight) then setIfDifferent(item.highlight, "Enabled", false) end
+            if isLive(item.billboard) then setIfDifferent(item.billboard, "Enabled", false) end
+            if item.tracer and item.tracer.Parent then setIfDifferent(item.tracer, "Visible", false) end
         end
         table.clear(perfCounters.espVisual.ordered)
         perfCounters.espCount = 0
@@ -1770,12 +1840,14 @@ local function refreshESP()
     local maxDistanceSquared = maxStuds * maxStuds
     table.clear(candidates)
     local missingParts = 0
+    local scanSliceCount, scanSliceStart = 0, os.clock()
+    local myRootPosition = myRoot.Position
     for _, player in ipairs(perfCounters.roster) do
         if player ~= LocalPlayer and (not state.espEnemyOnly or not sameTeamESP(player)) then
             local ch = player.Character
             local _, root, hum = espParts(ch)
             if root and (not hum or hum.Health > 0) then
-                local offset = root.Position - myRoot.Position
+                local offset = root.Position - myRootPosition
                 local dist2 = offset:Dot(offset)
                 if dist2 <= maxDistanceSquared then
                     local index = #candidates + 1
@@ -1788,23 +1860,25 @@ local function refreshESP()
                     candidates[index] = entry
                 end
             elseif not ch or not root then
-                -- We cannot invent positions for characters not replicated yet.
                 missingParts = missingParts + 1
             end
+        end
+        scanSliceCount = scanSliceCount + 1
+        if scanSliceCount >= CONFIG.EspScanSlicePlayers
+            or os.clock() - scanSliceStart >= CONFIG.EspScanSliceMs then
+            scanSliceCount, scanSliceStart = 0, os.clock()
+            task.wait() -- Cooperative scan, not 30+ rigs in one frame.
+            if not alive or not state.esp then return end
         end
     end
     -- Discard stale Player references after population shrinks; reuse records.
     for i = #candidates + 1, #pool do
         pool[i].player = nil
     end
-    table.sort(candidates, function(a, b)
-        if a.distanceSquared ~= b.distanceSquared then
-            return a.distanceSquared < b.distanceSquared
-        end
-        return a.player.UserId < b.player.UserId -- Stable tie breaker.
-    end)
+    table.sort(candidates, espCandidateBefore)
     local keep = espKeepScratch
-    local ordered = perfCounters.espVisual.ordered
+    -- Render callback continues reading the previous complete list.
+    local ordered = perfCounters.espVisual.nextOrdered
     table.clear(keep)
     table.clear(ordered)
     local limit = math.min(#candidates, espLimit())
@@ -1850,6 +1924,10 @@ local function refreshESP()
         else
             perfCounters.espVisual.deferredCreates = perfCounters.espVisual.deferredCreates + 1
         end
+        if i % CONFIG.EspScanSlicePlayers == 0 then
+            task.wait()
+            if not alive or not state.esp then return end
+        end
     end
     local now, cached = os.clock(), 0
     for player, item in pairs(renderData) do
@@ -1869,9 +1947,21 @@ local function refreshESP()
             end
         end
     end
+    -- Atomic publish after all slices, no partially filled render roster.
+    perfCounters.espVisual.nextOrdered = perfCounters.espVisual.ordered
+    perfCounters.espVisual.ordered = ordered
+    perfCounters.espVisual.rosterGeneration = perfCounters.espVisual.rosterGeneration + 1
     perfCounters.espCount = #ordered
+    end)
+    espScanBusy = false
+    if not state.esp then
+        for player in pairs(renderData) do deleteRender(player) end
+        table.clear(perfCounters.espVisual.ordered)
+        table.clear(perfCounters.espVisual.nextOrdered)
+        perfCounters.espCount = 0
+    end
+    if not ok then error(err, 2) end
 end
-
 -- Event-assisted ESP refresh. The periodic roster scan remains a fallback,
 -- while CharacterAdded and late-arriving body parts trigger a batched update.
 local espWatchers = {}
@@ -3397,7 +3487,8 @@ local function aimFrame(dt)
         aimNextScan = 0
         return
     end
-    local origin = camera.CFrame.Position
+    local cameraFrame = camera.CFrame
+    local origin = cameraFrame.Position
     local predicted = predictedPoint(part)
     local look = predicted - origin
     local lengthSquared = look:Dot(look)
@@ -3416,7 +3507,7 @@ local function aimFrame(dt)
     else
         -- Frame-rate independent smoothing with a bounded angular step.
         -- Avoid a sudden jump on a late frame without altering Smooth=0.
-        local cx, cy, cz = camera.CFrame:ToOrientation()
+        local cx, cy, cz = cameraFrame:ToOrientation()
         local gx, gy = goal:ToOrientation()
         local speed = CONFIG.AimSmoothnessBaseline / state.aimSmoothness
         local dtSafe = type(dt) == "number" and dt == dt
@@ -4016,7 +4107,8 @@ local function recoilFrame(dt)
         controller.lastRecoilStatus = "нет камеры"
         return
     end
-    local currentPitch = camera.CFrame:ToOrientation()
+    local cameraFrame = camera.CFrame
+    local currentPitch = cameraFrame:ToOrientation()
     local previousPitch = recoilLastPitch
     local sameCamera = recoilLastCamera == camera
     recoilLastCamera = camera
@@ -4077,8 +4169,9 @@ local function recoilFrame(dt)
     if correction <= 0 then return end
     -- Limit time-based angular correction so high refresh rates don't
     -- amplify single-frame noise; preserve camera yaw and position.
-    camera.CFrame = camera.CFrame * CFrame.Angles(-correction, 0, 0)
-    recoilLastPitch = camera.CFrame:ToOrientation()
+    local correctedCamera = cameraFrame * CFrame.Angles(-correction, 0, 0)
+    camera.CFrame = correctedCamera
+    recoilLastPitch = correctedCamera:ToOrientation()
     recoilLastCorrection = math.deg(correction)
     controller.correctionFrames = controller.correctionFrames + 1
     controller.lastRecoilStatus = "локальная коррекция камеры"
@@ -7055,7 +7148,19 @@ connect(Workspace:GetPropertyChangedSignal("CurrentCamera"), function()
     if alive then trackLayoutCamera(); queueResponsiveLayout() end
 end)
 
--- Линии сверху экрана к игрокам. Движение на КАЖДОМ кадре, поиск игроков реже.
+-- Round-robin visual work. The slow ESP tracker owns roster/range validation.
+local function espVisualBatch(count)
+    if state.performanceGuard then
+        local level = perfCounters.guard.level
+        return math.min(count, level >= 2 and CONFIG.GuardVisualBatchL2
+            or level == 1 and CONFIG.GuardVisualBatchL1
+            or CONFIG.GuardVisualBatchL0)
+    end
+    return count >= CONFIG.EspVisualCrowdThreshold
+        and math.min(count, CONFIG.EspVisualBatchWhenCrowded) or count
+end
+local tracerCursor = 1
+-- Линии над игроками обновляются по кругу, без прохода всех 30+ за кадр.
 clearTracers = function()
     for _, data in pairs(renderData) do
         if data.tracer then
@@ -7077,7 +7182,7 @@ local function refreshTracers()
     if not camera or not tracerGui or not tracerGui.Parent then
         -- Не оставляем старые линии на экране при смене/потере CurrentCamera.
         for _, item in pairs(renderData) do
-            if item.tracer then item.tracer.Visible = false end
+            if item.tracer then setIfDifferent(item.tracer, "Visible", false) end
         end
         return
     end
@@ -7089,22 +7194,28 @@ local function refreshTracers()
     if not myRoot then
         -- Во время локального респавна прячем линии, а не создаём их заново.
         for _, item in pairs(renderData) do
-            if item.tracer and item.tracer.Parent then item.tracer.Visible = false end
+            if item.tracer and item.tracer.Parent then setIfDifferent(item.tracer, "Visible", false) end
         end
         return
     end
     local radiusStuds = math.min(perfCounters.guard.effectiveDistance(),
         state.espTracerMaxMeters) / CONFIG.StudMeters
     local radiusSquared = radiusStuds * radiusStuds
-    for player, data in pairs(renderData) do
+    local ordered = perfCounters.espVisual.ordered
+    local count = #ordered
+    if tracerCursor > count then tracerCursor = 1 end
+    local last = math.min(count, tracerCursor + espVisualBatch(count) - 1)
+    for i = tracerCursor, last do
+        local player = ordered[i]
+        local data = renderData[player]
+        if data then
         local ch = data.character
-        local head, root, hum = data.head, data.root, data.humanoid
+        local head, root = data.head, data.root
         local visible = false
         local screenPosition
         if data.inactiveSince == nil and player.Parent == Players and ch == player.Character
-            and (not hum or (hum.Parent == ch and hum.Health > 0))
             and head and head.Parent == ch and root and root.Parent == ch
-            and (not state.espEnemyOnly or not sameTeamESP(player))
+            -- Health/team eligibility is checked by the slower ESP roster scan.
             and perfCounters.espWithinRange(root, myRoot, radiusSquared) then
             local point, onScreen = camera:WorldToViewportPoint(head.Position + Vector3.new(0, 1.8, 0))
             visible = onScreen and point.Z > 0
@@ -7122,16 +7233,29 @@ local function refreshTracers()
             local length = math.sqrt(dx * dx + dy * dy)
             setIfDifferent(data.tracer, "Visible", length > 2)
             if length > 2 then
-                setIfDifferent(data.tracer, "Size", UDim2.fromOffset(length, 1))
-                setIfDifferent(data.tracer, "Position",
-                    UDim2.fromOffset(sourceX + dx * 0.5, sourceY + dy * 0.5))
-                setIfDifferent(data.tracer, "Rotation", math.deg(math.atan2(dy, dx)))
+                local midpointX, midpointY = sourceX + dx * 0.5, sourceY + dy * 0.5
+                local changed = data.tracerGeometryInstance ~= data.tracer
+                    or data.lastTracerX == nil
+                    or math.abs(midpointX - data.lastTracerX) >= CONFIG.EspPositionEpsilonPixels
+                    or math.abs(midpointY - data.lastTracerY) >= CONFIG.EspPositionEpsilonPixels
+                    or math.abs(length - data.lastTracerLength) >= CONFIG.EspPositionEpsilonPixels
+                if changed then
+                    setIfDifferent(data.tracer, "Size", UDim2.fromOffset(length, 1))
+                    setIfDifferent(data.tracer, "Position",
+                        UDim2.fromOffset(midpointX, midpointY))
+                    setIfDifferent(data.tracer, "Rotation", math.deg(math.atan2(dy, dx)))
+                    data.tracerGeometryInstance = data.tracer
+                    data.lastTracerX, data.lastTracerY, data.lastTracerLength =
+                        midpointX, midpointY, length
+                end
                 setIfDifferent(data.tracer, "BackgroundColor3", getPlayerColor(player))
             end
         elseif data.tracer then
-            data.tracer.Visible = false
+            setIfDifferent(data.tracer, "Visible", false)
         end
+        end -- cached data still exists
     end
+    tracerCursor = last >= count and 1 or last + 1
 end
 
 -- Tactical HUD 2D Box: eight lightweight corner segments per visible player.
@@ -7151,15 +7275,35 @@ local function clearShapes()
     end
     perfCounters.shapeCount = 0
 end
--- Scalar screen-space geometry: no intermediate Vector2.new per segment.
+-- Weak-key projected geometry cache: avoid UDim2 allocation and UI writes
+-- when the target moved less than a visible subpixel threshold.
+local lineGeometryCache = setmetatable({}, {__mode = "k"})
 local function setLineXY(line, ax, ay, bx, by, thick, color)
     local dx, dy = bx - ax, by - ay
     local length = math.sqrt(dx * dx + dy * dy)
-    if length < 0.5 then line.Visible = false; return end
+    if length < 0.5 then
+        setIfDifferent(line, "Visible", false)
+        return
+    end
     setIfDifferent(line, "Visible", true)
-    setIfDifferent(line, "Size", UDim2.fromOffset(length, thick))
-    setIfDifferent(line, "Position", UDim2.fromOffset((ax + bx) * 0.5, (ay + by) * 0.5))
-    setIfDifferent(line, "Rotation", math.deg(math.atan2(dy, dx)))
+    local centerX, centerY = (ax + bx) * 0.5, (ay + by) * 0.5
+    local cache = lineGeometryCache[line]
+    local changed = not cache
+        or math.abs(centerX - cache.x) >= CONFIG.EspPositionEpsilonPixels
+        or math.abs(centerY - cache.y) >= CONFIG.EspPositionEpsilonPixels
+        or math.abs(length - cache.length) >= CONFIG.EspPositionEpsilonPixels
+        or cache.thickness ~= thick
+    if changed then
+        setIfDifferent(line, "Size", UDim2.fromOffset(length, thick))
+        setIfDifferent(line, "Position", UDim2.fromOffset(centerX, centerY))
+        setIfDifferent(line, "Rotation", math.deg(math.atan2(dy, dx)))
+        if not cache then
+            cache = {}
+            lineGeometryCache[line] = cache
+        end
+        cache.x, cache.y, cache.length, cache.thickness =
+            centerX, centerY, length, thick
+    end
     setIfDifferent(line, "BackgroundColor3", color)
 end
 local function shapeItem(player, character)
@@ -7211,9 +7355,14 @@ local function drawCornerBox(item, top, bottom, thickness, color)
     setLineXY(item.box[8], right, bottomY - cornerY, right, bottomY, thickness, color)
 end
 
+-- Persist the sweep across render callbacks; no yielding inside a render hook.
+local shapeDrawCursor, shapeDrawPass, shapeDonePass, shapeMaintenancePass = 1, 0, 0, 0
+local shapeDrawCount = 0
+local shapeFootOffset = Vector3.new(0, 3, 0)
 local function refreshShapes()
     if not alive or not state.esp or not state.espBox then
         if next(shapeData) ~= nil then clearShapes() end
+        shapeDrawCursor, shapeDrawCount = 1, 0
         return
     end
     local camera = Workspace.CurrentCamera
@@ -7223,74 +7372,118 @@ local function refreshShapes()
     if not camera or not shapeGui or not shapeGui.Parent then
         for _, item in pairs(shapeData) do hideShape(item) end
         perfCounters.shapeCount = 0
+        shapeDrawCursor = 1
         return
     end
     local _, myRoot = espParts(LocalPlayer.Character)
     if not myRoot then
         for _, item in pairs(shapeData) do hideShape(item) end
         perfCounters.shapeCount = 0
+        shapeDrawCursor = 1
         return
     end
-    local activeCount, active = 0, perfCounters.espVisual.active
+
+    local active = perfCounters.espVisual.active
     local radiusStuds = math.min(perfCounters.guard.effectiveDistance(),
         state.espBoxMaxMeters) / CONFIG.StudMeters
     local radiusSquared = radiusStuds * radiusStuds
-    -- ESP 2.1: performance tiers may reduce draw Hz and new GUI quotas,
-    -- but must never evict a valid box merely because FPS crossed a boundary.
-    -- The stable cap of 32 bounds 2D objects across all performance modes.
+    -- Stable total box cap across all FPS tiers; batch size changes, not eligibility.
     local budget = math.min(espLimit(), CONFIG.EspShapeQualityLimit)
-    table.clear(active)
-    for _, player in ipairs(perfCounters.espVisual.ordered) do
-        if activeCount >= budget then break end
+    local ordered = perfCounters.espVisual.ordered
+    local count = #ordered
+    if shapeDrawCursor > count then shapeDrawCursor = 1 end
+    if shapeDrawCursor == 1 then
+        shapeDrawPass = shapeDrawPass + 1
+        shapeDrawCount = 0
+        table.clear(active)
+    end
+    local last = math.min(count, shapeDrawCursor + espVisualBatch(count) - 1)
+    local myPosition = myRoot.Position
+    for i = shapeDrawCursor, last do
+        if shapeDrawCount >= budget then break end
+        local player = ordered[i]
         local info = renderData[player]
         local char = info and info.character
-        local head, root, hum = info and info.head, info and info.root, info and info.humanoid
-        if info and player.Parent == Players and head and head.Parent == char
-            and root and root.Parent == char
-            and (not hum or (hum.Parent == char and hum.Health > 0))
-            and player.Character == char
-            and (not state.espEnemyOnly or not sameTeamESP(player))
-            and perfCounters.espWithinRange(root, myRoot, radiusSquared) then
-            -- Check visibility BEFORE allocating any Box GUI.
-            local top, onTop = camera:WorldToViewportPoint(
-                head.Position + Vector3.new(0, head.Size.Y * 0.5 + 0.25, 0))
-            local bottom, onBottom = camera:WorldToViewportPoint(
-                root.Position - Vector3.new(0, 3, 0))
-            if onTop and onBottom and top.Z > 0 and bottom.Z > 0 then
-                activeCount = activeCount + 1
-                local item = shapeItem(player, char)
-                if item then
-                    active[player] = true
-                    item.inactiveSince = nil
-                    if ensureShapeLines(item, "box", 8) then
-                        drawCornerBox(item, top, bottom, state.espLineThickness, getPlayerColor(player))
-                    else
-                        hideShape(item) -- Incomplete boxes never display partially.
+        local head, root = info and info.head, info and info.root
+        local drawable = false
+        if info and info.inactiveSince == nil and player.Parent == Players
+            and char == player.Character and head and head.Parent == char
+            and root and root.Parent == char then
+            -- Health, team and roster eligibility belong to slow refreshESP().
+            local delta = root.Position - myPosition
+            if delta:Dot(delta) <= radiusSquared then
+                local top, onTop = camera:WorldToViewportPoint(
+                    head.Position + Vector3.new(0, head.Size.Y * 0.5 + 0.25, 0))
+                local bottom, onBottom = camera:WorldToViewportPoint(
+                    root.Position - shapeFootOffset)
+                if onTop and onBottom and top.Z > 0 and bottom.Z > 0 then
+                    drawable = true
+                    shapeDrawCount = shapeDrawCount + 1
+                    local item = shapeItem(player, char)
+                    if item then
+                        active[player] = true
+                        item.lastActivePass = shapeDrawPass
+                        item.inactiveSince = nil
+                        if ensureShapeLines(item, "box", 8) then
+                            drawCornerBox(item, top, bottom,
+                                state.espLineThickness, getPlayerColor(player))
+                        else
+                            hideShape(item) -- Never show incomplete 8-corner boxes.
+                        end
                     end
                 end
             end
         end
-    end
-    local now, cached = os.clock(), 0
-    for player, item in pairs(shapeData) do
-        if not active[player] then
-            hideShape(item)
-            local invalid = player.Parent ~= Players or item.character ~= player.Character
-                or not renderData[player] or not item.container.Parent
-            local expired = item.inactiveSince
-                and now - item.inactiveSince >= (state.performanceGuard
-                    and 6.0 or CONFIG.EspCacheIdleSeconds)
-            if invalid or expired or cached >= CONFIG.EspCacheMaxExtra then
-                pcall(function() item.container:Destroy() end)
-                shapeData[player] = nil
-            else
-                if not item.inactiveSince then item.inactiveSince = now end
-                cached = cached + 1
-            end
+        if not drawable then
+            local stale = shapeData[player]
+            if stale then hideShape(stale) end
         end
     end
-    perfCounters.shapeCount = activeCount
+    if last >= count or shapeDrawCount >= budget then
+        shapeDrawCursor = 1
+        shapeDonePass = shapeDrawPass
+        perfCounters.shapeCount = shapeDrawCount
+    else
+        shapeDrawCursor = last + 1
+    end
 end
+
+-- Cache eviction and stale GUI disposal are never performed in RenderStepped.
+-- A single worker handles a finished sweep in chunks of at most 8 objects.
+task.spawn(function()
+    while alive do
+        task.wait(0.25)
+        if shapeDonePass > shapeMaintenancePass then
+            local donePass = shapeDonePass
+            local now, cached, processed = os.clock(), 0, 0
+            for player, item in pairs(shapeData) do
+                if not alive then return end
+                if shapeData[player] == item and (item.lastActivePass or 0) < donePass then
+                    hideShape(item)
+                    local invalid = player.Parent ~= Players
+                        or item.character ~= player.Character
+                        or not renderData[player] or not item.container.Parent
+                    local expired = item.inactiveSince
+                        and now - item.inactiveSince >= (state.performanceGuard
+                            and 6.0 or CONFIG.EspCacheIdleSeconds)
+                    if invalid or expired or cached >= CONFIG.EspCacheMaxExtra then
+                        pcall(function() item.container:Destroy() end)
+                        if shapeData[player] == item then shapeData[player] = nil end
+                    else
+                        if not item.inactiveSince then item.inactiveSince = now end
+                        cached = cached + 1
+                    end
+                end
+                processed = processed + 1
+                if processed >= 8 then
+                    processed = 0
+                    task.wait()
+                end
+            end
+            shapeMaintenancePass = donePass
+        end
+    end
+end)
 
 syncEspVisuals = function()
     -- State toggles must not force roster sorting/geometry in input callbacks.
@@ -10928,10 +11121,24 @@ perfCounters.espVisual.frame = function(dt)
         perfCounters.espVisual.motionFrame = nil
         return
     end
+    -- Accumulate elapsed time every frame; skip engine camera/UI work when
+    -- Guard is active and recent FPS requires 2x/3x frame skipping.
+    if type(dt) == "number" and dt > 0 then
+        espVisualElapsed = espVisualElapsed + math.min(dt, 0.12)
+    end
+    local visual = perfCounters.espVisual
+    if state.performanceGuard then
+        visual.frameCounter = ((visual.frameCounter or 0) + 1) % 12
+        if visual.frameCounter % (perfCounters.guard.frameStride or 1) ~= 0 then
+            return
+        end
+    else
+        visual.frameCounter = 0
+    end
     -- Считываем камеру после её штатного обновления, AIM и Recoil.
     local motion = perfCounters.espVisual
     local camera = Workspace.CurrentCamera
-    if camera then
+    if camera and not state.performanceGuard then
         local current = camera.CFrame
         local old = motion.motionFrame
         if old and motion.motionCamera == camera
@@ -10983,7 +11190,6 @@ perfCounters.espVisual.frame = function(dt)
                 or state.espRangeMeters < CONFIG.EspLongRangeMeters) then
             hz = math.max(hz, CONFIG.EspCameraMotionVisualHz)
         end
-        espVisualElapsed = espVisualElapsed + math.min(dt, 0.12)
         local period = 1 / hz
         if espVisualElapsed < period then return end
         -- Не теряем дробную часть времени; не догоняем пропущенные кадры.
